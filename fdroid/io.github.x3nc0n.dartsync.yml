@@ -1,0 +1,28 @@
+# Draft for fdroiddata: copy to metadata/io.github.x3nc0n.dartsync.yml there.
+# Needs a v1.0.0 tag in this repository. See android/README.md before submitting.
+Categories:
+  - Games
+License: MIT
+AuthorName: x3nc0n
+SourceCode: https://github.com/x3nc0n/granboard-app
+
+AutoName: DartSync
+
+RepoType: git
+Repo: https://github.com/x3nc0n/granboard-app.git
+
+Builds:
+  - versionName: 1.0.0
+    versionCode: 1
+    commit: v1.0.0
+    subdir: android/app
+    gradle:
+      - yes
+    # The web app is not part of the APK and has audio without a clear licence.
+    rm:
+      - web
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: 1.0.0
+CurrentVersionCode: 1
