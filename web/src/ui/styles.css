@@ -350,6 +350,20 @@ input[type="range"] {
   margin: 0;
 }
 
+/* Start stays on screen however many options a game has. */
+.setup .side > .big {
+  position: sticky;
+  bottom: 0.5rem;
+  box-shadow: 0 0 0 0.5rem var(--surface);
+}
+
+.setup .side > .big:disabled {
+  opacity: 1;
+  background: var(--raised);
+  border-color: var(--line);
+  color: var(--muted);
+}
+
 .panel p {
   color: var(--muted);
   line-height: 1.5;

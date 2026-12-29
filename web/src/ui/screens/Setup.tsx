@@ -110,7 +110,16 @@ export function Setup({ gameId }: { gameId: string }) {
             ))}
           </div>
           <form class="add" onSubmit={create}>
-            <input value={name} maxLength={16} placeholder="New player name" aria-label="New player name" onInput={(e) => setName(e.currentTarget.value)} />
+            <input
+              value={name}
+              maxLength={16}
+              placeholder="New player name"
+              aria-label="New player name"
+              enterKeyHint="done"
+              onInput={(e) => setName(e.currentTarget.value)}
+              // Closes the on-screen keyboard, even when the name is still empty.
+              onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+            />
             <button type="submit" disabled={!name.trim()}>
               Save player
             </button>

@@ -8,6 +8,7 @@ import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.x3nc0n.dartsync.ble.BoardLink
@@ -41,7 +42,10 @@ class MainActivity : ComponentActivity() {
     private val app get() = application as DartApp
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        enableEdgeToEdge()
+        // The app is always dark. The default light navigation bar loses its dark icons once
+        // setFullscreen replaces the system UI flags, hiding the back and close-keyboard buttons.
+        val bars = SystemBarStyle.dark(0xFF0B0E14.toInt())
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
         setContent { DartTheme { DartSyncApp(app, ::applyFullscreen) } }
     }

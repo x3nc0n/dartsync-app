@@ -233,6 +233,7 @@ fun <T> Segmented(
 
 @Composable
 fun NameField(value: String, onChange: (String) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, label: String = "New player name") {
+    val dismissKeyboard = LocalDismissKeyboard.current
     OutlinedTextField(
         value = value,
         onValueChange = { onChange(it.take(16)) },
@@ -241,7 +242,10 @@ fun NameField(value: String, onChange: (String) -> Unit, onDone: () -> Unit, mod
         shape = Corner,
         placeholder = { Text(label, color = Muted) },
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
-        keyboardActions = KeyboardActions(onDone = { onDone() }),
+        keyboardActions = KeyboardActions(onDone = {
+            onDone()
+            dismissKeyboard()
+        }),
     )
 }
 

@@ -36,7 +36,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalFocusManager
+
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -57,13 +57,13 @@ fun PlayersScreen() {
     val nav = LocalNav.current
     var profiles by remember { mutableStateOf(app.store.profiles()) }
     var name by rememberSaveable { mutableStateOf("") }
-    val focus = LocalFocusManager.current
+    val dismissKeyboard = LocalDismissKeyboard.current
 
     fun create() {
         if (name.isBlank()) return
         app.store.addProfile(name.trim(), pick(COLORS, profiles.size), pick(AVATARS, profiles.size))
         name = ""
-        focus.clearFocus()
+        dismissKeyboard()
         profiles = app.store.profiles()
     }
 

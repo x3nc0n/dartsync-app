@@ -31,7 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalFocusManager
+
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -82,7 +82,7 @@ fun SetupScreen(gameId: String) {
         }
     }
 
-    val focus = LocalFocusManager.current
+    val dismissKeyboard = LocalDismissKeyboard.current
 
     fun create() {
         val trimmed = name.trim()
@@ -90,7 +90,7 @@ fun SetupScreen(gameId: String) {
         val n = profiles.size
         val profile = app.store.addProfile(trimmed, pick(COLORS, n), pick(AVATARS, n))
         name = ""
-        focus.clearFocus()
+        dismissKeyboard()
         if (!full) toggle(profile.toPlayer())
         profiles = app.store.profiles()
     }
@@ -171,17 +171,21 @@ fun SetupScreen(gameId: String) {
             if (rules) {
                 game.rules.forEach { Label("• $it", color = Muted, weight = FontWeight.Normal) }
             }
-            val needed = game.min - selected.size
-            TextButton(
-                if (needed > 0) "Pick $needed more" else "Start game",
-                ::start,
-                Modifier.fillMaxWidth(),
-                kind = ButtonKind.Primary,
-                enabled = needed <= 0,
-                minHeight = 64.dp,
-                size = 20.sp,
-            )
         }
+    }
+
+    // Kept outside the scrolling area so it is always on screen.
+    val startButton: @Composable () -> Unit = {
+        val needed = game.min - selected.size
+        TextButton(
+            if (needed > 0) "Pick $needed more" else "Start game",
+            ::start,
+            Modifier.fillMaxWidth(),
+            kind = ButtonKind.Primary,
+            enabled = needed <= 0,
+            minHeight = 64.dp,
+            size = 20.sp,
+        )
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -190,15 +194,23 @@ fun SetupScreen(gameId: String) {
             if (wide) {
                 Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                     Column(Modifier.weight(1.4f).verticalScroll(rememberScrollState())) { players(Modifier.fillMaxWidth()) }
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { settings(Modifier.fillMaxWidth()) }
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState())) {
+                            settings(Modifier.fillMaxWidth())
+                        }
+                        startButton()
+                    }
                 }
             } else {
-                Column(
-                    Modifier.verticalScroll(rememberScrollState()).padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    players(Modifier.fillMaxWidth())
-                    settings(Modifier.fillMaxWidth())
+                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(
+                        Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        players(Modifier.fillMaxWidth())
+                        settings(Modifier.fillMaxWidth())
+                    }
+                    startButton()
                 }
             }
         }

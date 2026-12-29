@@ -11,12 +11,16 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,8 +30,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -36,7 +42,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -52,6 +62,7 @@ val LocalNav = staticCompositionLocalOf<(String) -> Unit> { error("No navigation
 
 /** Connect to a board, asking for permission and Bluetooth first as needed. */
 val LocalConnect = staticCompositionLocalOf<() -> Unit> { error("No board") }
+val LocalDismissKeyboard = staticCompositionLocalOf<() -> Unit> { error("No keyboard") }
 
 @Composable
 fun DartSyncApp(app: DartApp, onFullscreen: (Boolean) -> Unit) {
@@ -89,19 +100,38 @@ fun DartSyncApp(app: DartApp, onFullscreen: (Boolean) -> Unit) {
         LocalNav provides { route = it },
         LocalConnect provides connect,
     ) {
-        Box(Modifier.fillMaxSize().safeDrawingPadding()) {
-            val name = route.substringBefore(':')
-            val argument = route.substringAfter(':', "")
-            BackHandler(route != "home") {
-                route = if (name == "players" && argument.isNotEmpty()) "players" else "home"
+        val keyboard = LocalSoftwareKeyboardController.current
+        // Android 8 hands focus straight back to the text field after clearFocus(), leaving the
+        // keyboard up, so move focus to the root instead.
+        val root = remember { FocusRequester() }
+        val dismissKeyboard = remember(keyboard) {
+            {
+                root.requestFocus()
+                keyboard?.hide()
+                Unit
             }
-            when (name) {
-                "setup" -> SetupScreen(argument)
-                "play" -> PlayScreen()
-                "players" -> if (argument.isEmpty()) PlayersScreen() else PlayerScreen(argument)
-                "history" -> HistoryScreen()
-                "settings" -> SettingsScreen(onFullscreen)
-                else -> HomeScreen()
+        }
+        // Tapping empty space closes the keyboard; buttons consume their own taps.
+        val dismiss = Modifier.focusRequester(root).focusable()
+            .pointerInput(dismissKeyboard) { detectTapGestures { dismissKeyboard() } }
+        // Opening the keyboard brings the system bars back; restore full screen when it closes.
+        val typing = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+        LaunchedEffect(typing) { if (!typing) onFullscreen(app.store.settings().fullscreen) }
+        Box(Modifier.fillMaxSize().then(dismiss).safeDrawingPadding()) {
+            CompositionLocalProvider(LocalDismissKeyboard provides dismissKeyboard) {
+                val name = route.substringBefore(':')
+                val argument = route.substringAfter(':', "")
+                BackHandler(route != "home") {
+                    route = if (name == "players" && argument.isNotEmpty()) "players" else "home"
+                }
+                when (name) {
+                    "setup" -> SetupScreen(argument)
+                    "play" -> PlayScreen()
+                    "players" -> if (argument.isEmpty()) PlayersScreen() else PlayerScreen(argument)
+                    "history" -> HistoryScreen()
+                    "settings" -> SettingsScreen(onFullscreen)
+                    else -> HomeScreen()
+                }
             }
         }
     }
