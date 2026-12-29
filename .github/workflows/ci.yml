@@ -1,25 +1,33 @@
-name: Tests
+name: Web
 
 on:
   pull_request:
     branches:
       - main
+    paths: ["web/**", ".github/workflows/ci.yml"]
   push:
     branches:
       - main
+    paths: ["web/**", ".github/workflows/ci.yml"]
 
 jobs:
   test:
     name: Lint, test and build
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
 
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: web/package.json
       - uses: actions/setup-node@v6
         with:
           node-version: "22"
           cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm test
@@ -30,5 +38,5 @@ jobs:
         if: failure()
         with:
           name: playwright-results
-          path: test-results/
+          path: web/test-results/
           retention-days: 7

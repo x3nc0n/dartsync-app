@@ -1,21 +1,10 @@
-# DartSync
+# DartSync for the web
 
-An offline scoreboard for [Granboard](https://www.gran-darts.com/) electronic dartboards, built to run on a wall-mounted Lenovo ThinkSmart running LineageOS. It connects over Web Bluetooth, keeps everything on the device and needs no account or internet.
-
-Forked from [bastiennoel93/granboard-app](https://github.com/bastiennoel93/granboard-app) and rebuilt; the Granboard protocol mapping and sounds come from that project.
+The browser version of DartSync. It connects to the board over Web Bluetooth and works offline after the first load. For a native app, see [`../android`](../android).
 
 | Games | Cricket | Player stats |
 |---|---|---|
-| ![Game picker](docs/screenshots/home.png) | ![Cricket match](docs/screenshots/cricket.png) | ![Player profile](docs/screenshots/profile.png) |
-
-## Features
-
-- **10 games:** 01 (301/501/701, double in, double or master out, checkout hints), Cricket (standard and cut-throat), Count Up, Gotcha, Killer, Shanghai, Baseball, Halve It, Round the Clock and Bob's 27
-- **1–8 players**, guests, and three computer opponents
-- **Profiles** with win rate, 01 average, MPR, best checkout, 100+/140+/180 counts, streaks and a heatmap of where darts land
-- **Leaderboard and history** of the last 300 games (lifetime stats are kept after games drop off)
-- Undo, resume after a restart, on-screen board for scoring by tap, sounds, optional spoken caller, screen kept awake during a game
-- Backup and restore to a JSON file
+| ![Game picker](../docs/screenshots/home.png) | ![Cricket match](../docs/screenshots/cricket.png) | ![Player profile](../docs/screenshots/profile.png) |
 
 The whole app, including sounds and fonts, is about 550 KB. Player data is typically well under 1 MB and lives in the browser's local storage.
 
@@ -25,7 +14,7 @@ Use **Chrome**. Web Bluetooth is not available in Android WebView or Firefox, an
 
 ### Option A: serve it from the device (works with no network)
 
-1. Build on a computer: `pnpm install && pnpm build`.
+1. Build on a computer, in this folder: `pnpm install && pnpm build`.
 2. Copy the `out` folder and `scripts/serve.mjs` to the device, keeping that layout (`dartsync/out`, `dartsync/scripts/serve.mjs`).
 3. Install [Termux](https://termux.dev/), then run:
 
@@ -58,7 +47,7 @@ The app reconnects by itself if the link drops. To also reconnect after Chrome r
 
 ## Development
 
-Requires Node 22+ and pnpm 10.
+Requires Node 22+ and pnpm 10. Run these in `web/`:
 
 ```bash
 pnpm dev         # dev server
@@ -78,7 +67,3 @@ scripts        static server and offline service worker template
 ```
 
 To add a game, implement `GameDef` (see `src/core/types.ts`), add it to `src/core/games/index.ts` and give it an icon in `src/ui/icons.tsx`.
-
-## License
-
-[MIT](LICENSE)

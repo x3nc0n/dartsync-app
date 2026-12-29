@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.js
 .yarn/install-state.gz
@@ -9,15 +9,27 @@
 .pnpm-debug.log
 
 # testing
-/coverage
+coverage/
 *.lcov
-/test-results/
-/playwright-report/
-/playwright/.cache/
+test-results/
+playwright-report/
+playwright/.cache/
 
 # build output
-/out/
-/dist
+/web/out/
+dist/
+
+# android
+/android/build/
+/android/app/build/
+.gradle/
+.kotlin/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab
 
 # misc
 .DS_Store
