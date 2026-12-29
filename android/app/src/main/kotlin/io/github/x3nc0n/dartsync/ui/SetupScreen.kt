@@ -54,7 +54,7 @@ fun SetupScreen(gameId: String) {
     val app = LocalApp.current
     val nav = LocalNav.current
     val game = getGame(gameId)
-    var profiles by remember { mutableStateOf(app.store.profiles()) }
+    var profiles by remember(app.sync.version) { mutableStateOf(app.store.profiles()) }
     val last = remember { app.store.lastSetup(gameId) }
     var options by remember { mutableStateOf(game.defaultOptions() + last?.options.orEmpty()) }
     var selected by remember {

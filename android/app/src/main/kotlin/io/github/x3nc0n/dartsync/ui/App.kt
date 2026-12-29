@@ -86,6 +86,9 @@ fun DartSyncApp(app: DartApp, onFullscreen: (Boolean) -> Unit) {
         }
     }
 
+    val connected = app.board.state == LinkState.CONNECTED
+    LaunchedEffect(connected) { app.sync.reportBoard(connected) }
+
     // Fit the 960x600 design to tablets: larger for reading from a distance, smaller on dense
     // 8" screens such as the ThinkSmart View (788x492dp). Phones are left alone.
     val window = LocalWindowInfo.current.containerSize

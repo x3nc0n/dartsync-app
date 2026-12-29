@@ -27,7 +27,7 @@ function loadLast(gameId: string): Partial<Last> {
 export function startMatch(gameId: string, options: Options, players: PlayerInfo[]) {
   // A finished match still on screen must not be lost when starting another.
   const previous = store.current();
-  if (previous) store.record(previous.config, replay(previous.config, previous.events));
+  if (previous) store.record(previous.config, replay(previous.config, previous.events), previous.events);
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
   store.saveCurrent({ config: { gameId, options, players, seed, startedAt: Date.now() }, events: [] });
   go("/play");

@@ -4,6 +4,8 @@ import android.app.Activity
 import android.app.Application
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -14,10 +16,14 @@ import androidx.activity.enableEdgeToEdge
 import io.github.x3nc0n.dartsync.ble.BoardLink
 import io.github.x3nc0n.dartsync.data.FileKeyValue
 import io.github.x3nc0n.dartsync.data.Store
+import io.github.x3nc0n.dartsync.data.Sync
 import io.github.x3nc0n.dartsync.sound.Sounds
 import io.github.x3nc0n.dartsync.ui.DartSyncApp
 import io.github.x3nc0n.dartsync.ui.DartTheme
 import java.io.File
+import java.util.concurrent.Executors
+
+private const val SYNC_INTERVAL_MS = 30_000L
 
 class DartApp : Application() {
     lateinit var store: Store
@@ -26,10 +32,23 @@ class DartApp : Application() {
         private set
     lateinit var board: BoardLink
         private set
+    lateinit var sync: Sync
+        private set
 
     override fun onCreate() {
         super.onCreate()
         store = Store(FileKeyValue(File(filesDir, "data")))
+        val network = Executors.newSingleThreadExecutor()
+        val main = Handler(Looper.getMainLooper())
+        sync = Sync(store, background = { network.execute(it) }, main = { main.post(it) })
+        sync.reportMatch(store.current())
+        object : Runnable {
+            override fun run() {
+                sync.now()
+                sync.report()
+                main.postDelayed(this, SYNC_INTERVAL_MS)
+            }
+        }.run()
         sounds = Sounds(this, store.settings())
         board = BoardLink(this) { address ->
             val settings = store.settings()

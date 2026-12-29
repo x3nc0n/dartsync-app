@@ -7,7 +7,7 @@ import { NEXT, type GameDef, type MatchConfig, type MatchEvent } from "../../cor
 import { board } from "../../services/ble";
 import { blip, configureSound, play, say } from "../../services/sound";
 import { Board } from "../Board";
-import { Avatar, BoardButton, go, store } from "../common";
+import { Avatar, BoardButton, go, store, sync } from "../common";
 import { Confetti } from "../Confetti";
 import { startMatch } from "./Setup";
 
@@ -123,6 +123,7 @@ function Match({ config, initial }: { config: MatchConfig; initial: MatchEvent[]
 
   // Saved synchronously so that closing the app right after a tap loses nothing.
   useLayoutEffect(() => setSaveFailed(!store.saveCurrent({ config, events })), [events]);
+  useEffect(() => sync.report({ match: { config, events } }), [events]);
 
   useEffect(() => {
     if (events.length > previous.current) {
@@ -158,15 +159,19 @@ function Match({ config, initial }: { config: MatchConfig; initial: MatchEvent[]
     });
 
   const leave = (rematch: boolean) => {
-    store.record(config, match);
+    store.record(config, match, events);
     store.clearCurrent();
     if (rematch) startMatch(config.gameId, config.options, [...config.players.slice(1), config.players[0]]);
-    else go("/");
+    else {
+      sync.report({ match: null });
+      go("/");
+    }
   };
 
   const quit = () => {
     if (!events.length || confirm("Quit this game? It won't count toward stats.")) {
       store.clearCurrent();
+      sync.report({ match: null });
       go("/");
     }
   };

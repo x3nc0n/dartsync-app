@@ -27,8 +27,14 @@ data class ProfileStats(
     val bestStreak: Int = 0,
     val hits: Map<Int, Int> = emptyMap(),
     val byGame: Map<String, GameRecord> = emptyMap(),
+    val countUpGames: Int = 0,
+    val countUpPoints: Int = 0,
 ) {
     val average: Double get() = if (x01Darts > 0) x01Score.toDouble() / x01Darts * 3 else 0.0
+    val ppd: Double get() = if (x01Darts > 0) x01Score.toDouble() / x01Darts else 0.0
+
+    /** Points per game in Count Up. */
+    val ppg: Double get() = if (countUpGames > 0) countUpPoints.toDouble() / countUpGames else 0.0
     val mpr: Double get() = if (cricketTurns > 0) cricketMarks.toDouble() / cricketTurns else 0.0
     val winRate: Double get() = if (contested > 0) wins.toDouble() / contested else 0.0
 }
@@ -65,6 +71,9 @@ data class Settings(
 )
 
 data class SavedMatch(val config: MatchConfig, val events: List<Int>)
+
+/** A venue server this device is paired with. [venue] identifies the server's data. */
+data class ServerLink(val url: String, val token: String, val board: String, val venue: String)
 
 /** The options and lineup last used for a game. */
 data class LastSetup(val options: Options, val players: List<PlayerInfo>)
@@ -111,6 +120,9 @@ fun addMatch(stats: ProfileStats, config: MatchConfig, match: MatchState, player
     }
     if (config.gameId == "cricket") {
         s = s.copy(cricketMarks = s.cricketMarks + t.marks, cricketTurns = s.cricketTurns + t.turns)
+    }
+    if (config.gameId == "countup") {
+        s = s.copy(countUpGames = s.countUpGames + 1, countUpPoints = s.countUpPoints + t.score)
     }
     return s
 }

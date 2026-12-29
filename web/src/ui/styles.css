@@ -1042,6 +1042,13 @@ input[type="range"] {
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
 }
 
+.venue {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0.6rem;
+}
+
 .list {
   list-style: none;
   display: flex;

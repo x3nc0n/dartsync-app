@@ -1,11 +1,9 @@
 import { useState } from "preact/hooks";
 import { GAMES } from "../../core/games";
-import { segment } from "../../core/segments";
-import { average, mpr, winRate, type Profile } from "../../services/store";
+import { average, mpr, winRate } from "../../services/store";
 import { Board } from "../Board";
 import { AVATARS, Avatar, COLORS, TopBar, go, pick, store, useRefresh } from "../common";
-
-const percent = (v: number) => `${Math.round(v * 100)}%`;
+import { figures, percent } from "../figures";
 
 export function Players() {
   const refresh = useRefresh();
@@ -63,11 +61,6 @@ export function Players() {
   );
 }
 
-function favourite(p: Profile) {
-  const [top] = Object.entries(p.stats.hits).sort((a, b) => b[1] - a[1]);
-  return top ? segment(Number(top[0])).name : "–";
-}
-
 export function PlayerDetail({ id }: { id: string }) {
   const refresh = useRefresh();
   const profile = store.profiles().find((p) => p.id === id);
@@ -79,18 +72,6 @@ export function PlayerDetail({ id }: { id: string }) {
     );
   }
   const s = profile.stats;
-  const figures: [string, string][] = [
-    ["Games", String(s.games)],
-    ["Wins", `${s.wins} (${percent(winRate(s))})`],
-    ["Best streak", String(s.bestStreak)],
-    ["01 average", s.x01Darts ? average(s).toFixed(1) : "–"],
-    ["Best 01 turn", s.highTurn ? String(s.highTurn) : "–"],
-    ["Best checkout", s.bestCheckout ? String(s.bestCheckout) : "–"],
-    ["100+ / 140+ / 180", `${s.ton} / ${s.ton40} / ${s.ton80}`],
-    ["Cricket MPR", s.cricketTurns ? mpr(s).toFixed(2) : "–"],
-    ["Darts thrown", String(s.darts)],
-    ["Favourite", favourite(profile)],
-  ];
 
   const update = (changes: Parameters<typeof store.updateProfile>[1]) => {
     store.updateProfile(id, changes);
@@ -107,7 +88,7 @@ export function PlayerDetail({ id }: { id: string }) {
         </section>
         <section>
           <dl class="figures">
-            {figures.map(([label, value]) => (
+            {figures(profile).map(([label, value]) => (
               <div key={label}>
                 <dt>{label}</dt>
                 <dd>{value}</dd>

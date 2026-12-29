@@ -55,7 +55,7 @@ fun decimals(v: Double, places: Int) = "%.${places}f".format(Locale.ROOT, v)
 fun PlayersScreen() {
     val app = LocalApp.current
     val nav = LocalNav.current
-    var profiles by remember { mutableStateOf(app.store.profiles()) }
+    var profiles by remember(app.sync.version) { mutableStateOf(app.store.profiles()) }
     var name by rememberSaveable { mutableStateOf("") }
     val dismissKeyboard = LocalDismissKeyboard.current
 
@@ -117,7 +117,7 @@ private fun favourite(p: Profile) =
 fun PlayerScreen(id: String) {
     val app = LocalApp.current
     val nav = LocalNav.current
-    var profile by remember(id) { mutableStateOf(app.store.profiles().find { it.id == id }) }
+    var profile by remember(id, app.sync.version) { mutableStateOf(app.store.profiles().find { it.id == id }) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     val p = profile
@@ -137,7 +137,9 @@ fun PlayerScreen(id: String) {
         "Games" to "${s.games}",
         "Wins" to "${s.wins} (${percent(s.winRate)})",
         "Best streak" to "${s.bestStreak}",
-        "01 average" to if (s.x01Darts > 0) decimals(s.average, 1) else "–",
+        "01 average (PPR)" to if (s.x01Darts > 0) decimals(s.average, 1) else "–",
+        "01 per dart (PPD)" to if (s.x01Darts > 0) decimals(s.ppd, 2) else "–",
+        "Count Up (PPG)" to if (s.countUpGames > 0) decimals(s.ppg, 1) else "–",
         "Best 01 turn" to if (s.highTurn > 0) "${s.highTurn}" else "–",
         "Best checkout" to if (s.bestCheckout > 0) "${s.bestCheckout}" else "–",
         "100+ / 140+ / 180" to "${s.ton} / ${s.ton40} / ${s.ton80}",

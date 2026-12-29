@@ -6,7 +6,7 @@ The browser version of DartSync. It connects to the board over Web Bluetooth and
 |---|---|---|
 | ![Game picker](../docs/screenshots/home.png) | ![Cricket match](../docs/screenshots/cricket.png) | ![Player profile](../docs/screenshots/profile.png) |
 
-The whole app, including sounds and fonts, is about 550 KB. Player data is typically well under 1 MB and lives in the browser's local storage.
+The whole app, including sounds and fonts, is about 550 KB. Player data is typically well under 1 MB and lives in the browser's local storage. To share players and stats between boards, pair it with a [venue server](server/README.md) under **Settings → Venue server**.
 
 ## Running it on the ThinkSmart
 
@@ -61,7 +61,7 @@ The app reconnects by itself if the link drops. To also reconnect after Chrome r
 
 ## Development
 
-Requires Node 22+ and pnpm 10. Run these in `web/`:
+Requires Node 22.13+ and pnpm 10. Run these in `web/`:
 
 ```bash
 pnpm dev         # dev server
@@ -78,6 +78,7 @@ src/core       game rules, no UI. A match is a list of events replayed from the 
 src/services   Bluetooth link, local storage, sound
 src/ui         Preact screens and the SVG dartboard
 scripts        static server and offline service worker template
+server         optional venue server and dashboard (see server/README.md)
 ```
 
 To add a game, implement `GameDef` (see `src/core/types.ts`), add it to `src/core/games/index.ts` and give it an icon in `src/ui/icons.tsx`.

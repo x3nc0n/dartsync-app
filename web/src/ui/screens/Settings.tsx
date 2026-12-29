@@ -2,12 +2,85 @@ import { useState } from "preact/hooks";
 import { board } from "../../services/ble";
 import { configureSound, play, say } from "../../services/sound";
 import { HISTORY_LIMIT, type Settings as Values } from "../../services/store";
-import { Segmented, TopBar, store, useBoardState, useRefresh } from "../common";
+import { Segmented, TopBar, store, sync, useBoardState, useRefresh, useSync } from "../common";
 
 const ONOFF = [
   { value: "on", label: "On" },
   { value: "off", label: "Off" },
 ];
+
+const SYNC_LABEL = {
+  off: "Starting…",
+  syncing: "Syncing…",
+  ok: "Up to date",
+  offline: "Can't reach the server; changes will be sent later",
+  unauthorised: "The server no longer accepts this board. Pair it again.",
+};
+
+function Venue() {
+  const status = useSync();
+  const link = store.server();
+  // Defaults to wherever this page came from, which is right when the venue server hosts it.
+  const [address, setAddress] = useState(link?.url ?? (location.port === "8080" && location.hostname === "localhost" ? "" : location.origin));
+  const [code, setCode] = useState("");
+  const [name, setName] = useState(link?.board ?? "");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const refresh = useRefresh();
+
+  const pair = async (e: Event) => {
+    e.preventDefault();
+    setBusy(true);
+    setError("");
+    try {
+      await sync.pair(address, code, name || "Dartboard");
+      setCode("");
+    } catch (err) {
+      setError((err as Error).message);
+    }
+    setBusy(false);
+  };
+
+  const pending = store.outbox().length;
+  return (
+    <section class="panel">
+      <h2>Venue server</h2>
+      {link && status !== "unauthorised" ? (
+        <>
+          <p role="status">
+            {link.board} is paired with {link.url}. {SYNC_LABEL[status]}
+            {pending ? `. ${pending} waiting to send.` : "."}
+          </p>
+          <div class="row">
+            <button onClick={() => void sync.now()}>Sync now</button>
+            <button
+              class="danger"
+              onClick={() => {
+                if (confirm("Stop syncing with the venue? Players and history stay on this device.")) {
+                  sync.unpair();
+                  refresh();
+                }
+              }}
+            >
+              Unpair
+            </button>
+          </div>
+        </>
+      ) : (
+        <form class="venue" onSubmit={pair}>
+          <p>{link ? SYNC_LABEL.unauthorised : "Optional. Share players and stats between boards. Get a code from the server's dashboard."}</p>
+          <input value={address} aria-label="Server address" placeholder="Server address" onInput={(e) => setAddress(e.currentTarget.value)} />
+          <input value={code} aria-label="Pairing code" placeholder="6-digit code" inputMode="numeric" maxLength={6} onInput={(e) => setCode(e.currentTarget.value)} />
+          <input value={name} aria-label="Board name" placeholder="Board name, e.g. Lane 1" maxLength={32} onInput={(e) => setName(e.currentTarget.value)} />
+          <button type="submit" class="primary" disabled={busy || !address || code.length < 6}>
+            Pair
+          </button>
+          <p role="alert">{error}</p>
+        </form>
+      )}
+    </section>
+  );
+}
 
 export function Settings() {
   const state = useBoardState();
@@ -98,29 +171,38 @@ export function Settings() {
         <section class="panel">
           <h2>Your data</h2>
           <p>
-            Stored only on this device: {(store.usage() / 1024).toFixed(1)} KB for {store.profiles().length} players and {store.history().length} of{" "}
-            {HISTORY_LIMIT} saved games. Lifetime stats are kept even after old games drop off.
+            Stored {store.server() ? "on this device and the venue server" : "only on this device"}: {(store.usage() / 1024).toFixed(1)} KB for{" "}
+            {store.profiles().length} players and {store.history().length} of {HISTORY_LIMIT} saved games. Lifetime stats are kept even after old
+            games drop off.
           </p>
           <div class="row">
             <button onClick={exportData}>Export backup</button>
-            <label class="button">
-              Import backup
-              <input type="file" accept="application/json,.json" hidden onChange={(e) => importData(e.currentTarget)} />
-            </label>
-            <button
-              class="danger"
-              onClick={() => {
-                if (confirm("Clear game history and reset every player's stats?")) {
-                  store.clearHistory();
-                  refresh();
-                }
-              }}
-            >
-              Reset stats
-            </button>
+            {store.server() ? (
+              <p>Import and reset are done on the venue server while paired.</p>
+            ) : (
+              <>
+                <label class="button">
+                  Import backup
+                  <input type="file" accept="application/json,.json" hidden onChange={(e) => importData(e.currentTarget)} />
+                </label>
+                <button
+                  class="danger"
+                  onClick={() => {
+                    if (confirm("Clear game history and reset every player's stats?")) {
+                      store.clearHistory();
+                      refresh();
+                    }
+                  }}
+                >
+                  Reset stats
+                </button>
+              </>
+            )}
           </div>
           <p role="status">{message}</p>
         </section>
+
+        <Venue />
 
         <section class="panel">
           <h2>Screen</h2>

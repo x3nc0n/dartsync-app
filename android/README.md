@@ -22,6 +22,10 @@ The separate `webhost` module serves the web version from the device; see [`../w
 
 The app remembers the board and reconnects on its own.
 
+## Venue server
+
+To share players and stats between boards, run the [venue server](../web/server/README.md) and pair under **Settings → Venue server**. Plain HTTP is allowed for servers on your own network, as are certificate authorities you've installed on the device.
+
 ## Release builds
 
 `./gradlew assembleRelease` produces an unsigned APK. To sign it, create `keystore.properties` in `android/` (it is git-ignored):
@@ -51,7 +55,7 @@ The store listing is in [`../fastlane`](../fastlane) and a draft recipe is in [`
 ```
 app/src/main/kotlin/io/github/x3nc0n/dartsync
   core    game rules, no Android code
-  data    profiles, stats, history and backup
+  data    profiles, stats, history, backup and venue sync
   ble     Granboard Bluetooth link
   sound   synthesised effects and spoken caller
   ui      Compose screens and the dartboard

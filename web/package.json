@@ -7,11 +7,13 @@
   "type": "module",
   "packageManager": "pnpm@10.34.1",
   "engines": {
-    "node": ">=22.12"
+    "node": ">=22.13"
   },
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
+    "build:server": "vite build -c server/vite.server.config.ts && vite build -c server/vite.admin.config.ts",
+    "start:server": "node out-server/main.js",
     "preview": "vite preview",
     "serve": "node scripts/serve.mjs",
     "typecheck": "tsc --noEmit",

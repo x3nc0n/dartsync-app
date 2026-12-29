@@ -8,7 +8,8 @@ DartSync turns a tablet or touch screen into a scoreboard for a Granboard electr
 <li>Averages, marks per round, hit heatmaps, leaderboard and match history</li>
 <li>Undo, sound effects and an optional spoken caller</li>
 <li>Backup and restore to a file</li>
-<li>No internet permission, accounts, ads or tracking</li>
+<li>Optional sync with your own self-hosted venue server, to share players and stats between boards</li>
+<li>No accounts, ads or tracking. The network is only used if you pair a venue server.</li>
 </ul>
 
 This app was written by an AI coding agent under human direction. It is not affiliated with or endorsed by the makers of Granboard.

@@ -60,7 +60,7 @@ class Store(private val kv: KeyValue, private val now: () -> Long = System::curr
 
     fun startMatch(gameId: String, options: Options, players: List<PlayerInfo>): SavedMatch {
         // A finished match still on screen must not be lost when starting another.
-        current()?.let { record(it.config, replay(it.config, it.events)) }
+        current()?.let { record(it.config, replay(it.config, it.events), it.events) }
         val config = MatchConfig(gameId, options, players, Random.nextLong(0, 1L shl 32), now())
         return SavedMatch(config, emptyList()).also(::saveCurrent)
     }
@@ -70,22 +70,77 @@ class Store(private val kv: KeyValue, private val now: () -> Long = System::curr
 
     fun saveSetup(gameId: String, setup: LastSetup) = kv.set("setup.$gameId", setup.toJson().toString())
 
+    fun server(): ServerLink? = read("server", null) { serverLinkFromJson(JSONObject(it)) }
+
+    /** Changes waiting to be sent to the venue server. */
+    fun outbox(): List<JSONObject> = read("outbox", emptyList()) { JSONArray(it).objects() }
+
+    private fun saveOutbox(ops: List<JSONObject>) = kv.set("outbox", JSONArray(ops).toString())
+
+    /** Called after a change is queued, so it can be sent straight away. */
+    var onQueued: (() -> Unit)? = null
+
+    private fun queue(ops: List<JSONObject>) {
+        if (server() == null) return
+        saveOutbox(outbox() + ops)
+        onQueued?.invoke()
+    }
+
+    private fun queue(op: JSONObject) = queue(listOf(op))
+
+    private fun playerOp(profile: Profile) = JSONObject().put("type", "player").put("player", profile.toJson())
+
+    /**
+     * Pair with a venue server and offer it everything on this device, which it ignores where already known.
+     * Changes still waiting for the same venue go first, so that their matches are counted once.
+     */
+    fun link(server: ServerLink) {
+        val pending = if (kv.get("venue") == server.venue) outbox() else emptyList()
+        kv.set("server", server.toJson().toString())
+        kv.set("venue", server.venue)
+        saveOutbox(emptyList())
+        queue(
+            pending +
+                // "initial" only registers a player the server doesn't know, and never overwrites one.
+                profiles().map { playerOp(it).put("initial", true) } +
+                history().map { JSONObject().put("type", "history").put("entry", it.toJson()) },
+        )
+    }
+
+    /** Keeps the local copy of players and history. */
+    fun unlink() = kv.remove("server")
+
+    /** Drop the changes the server accepted, then adopt its players and history. */
+    fun applySync(sent: Int, profiles: JSONArray, history: JSONArray): Boolean {
+        val rest = outbox().drop(sent)
+        saveOutbox(rest)
+        // Anything queued while the request was in flight isn't reflected yet; adopt next time.
+        if (rest.isNotEmpty()) return false
+        saveProfiles(profiles.objects().map(::profileFromJson))
+        saveHistory(history.objects().map(::historyFromJson))
+        return true
+    }
+
     fun addProfile(name: String, color: String, avatar: String): Profile {
         val profile = Profile(UUID.randomUUID().toString(), name, color, avatar, now())
         saveProfiles(profiles() + profile)
+        queue(playerOp(profile))
         return profile
     }
 
     fun updateProfile(id: String, change: (Profile) -> Profile) {
-        saveProfiles(profiles().map { if (it.id == id) change(it) else it })
+        val profiles = profiles().map { if (it.id == id) change(it) else it }
+        saveProfiles(profiles)
+        profiles.find { it.id == id }?.let { queue(playerOp(it)) }
     }
 
     fun deleteProfile(id: String) {
         saveProfiles(profiles().filter { it.id != id })
+        queue(JSONObject().put("type", "delete").put("id", id))
     }
 
     /** Update lifetime stats and history. Recording the same match twice has no effect. */
-    fun record(config: MatchConfig, match: MatchState): Boolean {
+    fun record(config: MatchConfig, match: MatchState, events: List<Int>): Boolean {
         val winners = match.winners ?: return false
         val id = "${config.startedAt}-${config.seed}"
         val history = history()
@@ -108,7 +163,13 @@ class Store(private val kv: KeyValue, private val now: () -> Long = System::curr
             winners = winners,
             results = config.players.indices.map { match.view(config, it).main },
         )
-        return saveHistory(listOf(entry) + history)
+        val saved = saveHistory(listOf(entry) + history)
+        queue(
+            SavedMatch(config, events).toJson()
+                .put("type", "match")
+                .put("endedAt", now()),
+        )
+        return saved
     }
 
     fun backup(): String = JSONObject()
@@ -151,6 +212,6 @@ class Store(private val kv: KeyValue, private val now: () -> Long = System::curr
     }
 
     /** Approximate bytes used by the app's data. */
-    fun usage(): Int = listOf("profiles", "history", "settings", "current")
+    fun usage(): Int = listOf("profiles", "history", "settings", "current", "outbox")
         .sumOf { kv.get(it)?.toByteArray()?.size ?: 0 }
 }

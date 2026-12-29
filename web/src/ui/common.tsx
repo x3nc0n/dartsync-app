@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useEffect, useReducer, useState } from "preact/hooks";
 import { board } from "../services/ble";
 import { Store, type KeyValue } from "../services/store";
+import { Sync } from "../services/sync";
 
 const memory = new Map<string, string>();
 const fallback: KeyValue = {
@@ -19,6 +20,14 @@ function storage(): KeyValue {
 }
 
 export const store = new Store(storage());
+export const sync = new Sync(store);
+
+/** Redraw when the venue server updates players or history. */
+export function useSync() {
+  const refresh = useRefresh();
+  useEffect(() => sync.subscribe(refresh), []);
+  return sync.status;
+}
 
 export const COLORS = ["#ff5a5f", "#2ec4b6", "#ffb703", "#9b5de5", "#00bbf9", "#f15bb5", "#80ed99", "#fb5607"];
 export const AVATARS = ["🎯", "🦊", "🐙", "🦁", "🐼", "🦉", "🐸", "🦄", "🐯", "🐳", "👽", "🤖", "🔥", "⚡", "🍕", "🚀"];

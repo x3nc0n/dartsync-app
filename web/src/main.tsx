@@ -3,7 +3,7 @@ import { useEffect } from "preact/hooks";
 import { GAMES } from "./core/games";
 import { board } from "./services/ble";
 import { configureSound } from "./services/sound";
-import { store, useRoute } from "./ui/common";
+import { store, sync, useRoute, useSync } from "./ui/common";
 import { History } from "./ui/screens/History";
 import { Home } from "./ui/screens/Home";
 import { Play } from "./ui/screens/Play";
@@ -16,9 +16,13 @@ import "./ui/styles.css";
 
 function App() {
   const [page, arg] = useRoute();
+  useSync();
   useEffect(() => {
     configureSound(store.settings());
     void board.autoConnect();
+    board.subscribe(() => sync.report({ boardConnected: board.state === "connected" }));
+    sync.report({ match: store.current() });
+    sync.start();
     // Ask the browser not to evict player profiles when the device runs low on space.
     void navigator.storage?.persist?.().catch(() => {});
   }, []);

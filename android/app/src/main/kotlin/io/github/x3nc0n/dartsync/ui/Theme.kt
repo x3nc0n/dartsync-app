@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -232,16 +233,28 @@ fun <T> Segmented(
 }
 
 @Composable
-fun NameField(value: String, onChange: (String) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier, label: String = "New player name") {
+fun NameField(
+    value: String,
+    onChange: (String) -> Unit,
+    onDone: () -> Unit,
+    modifier: Modifier = Modifier,
+    label: String = "New player name",
+    maxLength: Int = 16,
+    keyboard: KeyboardType = KeyboardType.Text,
+) {
     val dismissKeyboard = LocalDismissKeyboard.current
     OutlinedTextField(
         value = value,
-        onValueChange = { onChange(it.take(16)) },
+        onValueChange = { onChange(it.take(maxLength)) },
         modifier = modifier,
         singleLine = true,
         shape = Corner,
         placeholder = { Text(label, color = Muted) },
-        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words, imeAction = ImeAction.Done),
+        keyboardOptions = KeyboardOptions(
+            capitalization = if (keyboard == KeyboardType.Text) KeyboardCapitalization.Words else KeyboardCapitalization.None,
+            keyboardType = keyboard,
+            imeAction = ImeAction.Done,
+        ),
         keyboardActions = KeyboardActions(onDone = {
             onDone()
             dismissKeyboard()

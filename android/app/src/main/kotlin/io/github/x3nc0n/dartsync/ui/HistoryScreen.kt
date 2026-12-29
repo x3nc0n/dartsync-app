@@ -68,8 +68,8 @@ fun HistoryScreen() {
     val app = LocalApp.current
     val nav = LocalNav.current
     var ranking by rememberSaveable { mutableStateOf(Ranking.Wins) }
-    val profiles = remember { app.store.profiles() }
-    val history = remember { app.store.history().take(40) }
+    val profiles = remember(app.sync.version) { app.store.profiles() }
+    val history = remember(app.sync.version) { app.store.history().take(40) }
     val format = remember { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()) }
     val ranked = profiles.filter(ranking::has).sortedByDescending(ranking::value)
 

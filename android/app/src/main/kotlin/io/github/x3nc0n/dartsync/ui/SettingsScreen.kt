@@ -21,14 +21,18 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.x3nc0n.dartsync.ble.LinkState
 import io.github.x3nc0n.dartsync.data.BackupException
 import io.github.x3nc0n.dartsync.data.HISTORY_LIMIT
+import io.github.x3nc0n.dartsync.data.ServerLink
 import io.github.x3nc0n.dartsync.data.Settings
+import io.github.x3nc0n.dartsync.data.SyncStatus
 import io.github.x3nc0n.dartsync.sound.Effect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -59,6 +63,69 @@ private suspend fun readText(context: Context, uri: Uri): String = withContext(D
 
 private val ON_OFF = listOf(true to "On", false to "Off")
 
+private val SyncStatus.label
+    get() = when (this) {
+        SyncStatus.OFF -> "Starting…"
+        SyncStatus.SYNCING -> "Syncing…"
+        SyncStatus.OK -> "Up to date"
+        SyncStatus.OFFLINE -> "Can't reach the server; changes will be sent later"
+        SyncStatus.UNAUTHORISED -> "The server no longer accepts this board. Pair it again."
+    }
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VenuePanel(link: ServerLink?, onUnpair: () -> Unit, onChange: () -> Unit) {
+    val app = LocalApp.current
+    val sync = app.sync
+    val dismissKeyboard = LocalDismissKeyboard.current
+    var address by rememberSaveable { mutableStateOf(link?.url.orEmpty()) }
+    var code by rememberSaveable { mutableStateOf("") }
+    var name by rememberSaveable { mutableStateOf(link?.board.orEmpty()) }
+    var error by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+
+    val ready = !busy && address.isNotBlank() && code.length == 6
+
+    fun pair() {
+        if (!ready) return
+        dismissKeyboard()
+        busy = true
+        error = ""
+        sync.pair(address, code, name.ifBlank { "Dartboard" }) { failure ->
+            busy = false
+            if (failure == null) code = "" else error = failure
+            onChange()
+        }
+    }
+
+    Panel(Modifier.fillMaxWidth()) {
+        Heading("Venue server")
+        if (link != null && sync.status != SyncStatus.UNAUTHORISED) {
+            val pending = app.store.outbox().size
+            Label(
+                "${link.board} is paired with ${link.url}. ${sync.status.label}" +
+                    if (pending > 0) ". $pending waiting to send." else ".",
+                color = Muted,
+            )
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton("Sync now", sync::now)
+                TextButton("Unpair", onUnpair, kind = ButtonKind.Danger)
+            }
+        } else {
+            Label(
+                if (link != null) SyncStatus.UNAUTHORISED.label
+                else "Optional. Share players and stats between boards. Get a code from the server's dashboard.",
+                color = Muted,
+            )
+            NameField(address, { address = it }, {}, Modifier.fillMaxWidth(), "Server address", 200, KeyboardType.Uri)
+            NameField(code, { code = it.filter(Char::isDigit) }, ::pair, Modifier.fillMaxWidth(), "6-digit code", 6, KeyboardType.Number)
+            NameField(name, { name = it }, {}, Modifier.fillMaxWidth(), "Board name, e.g. Lane 1", 32)
+            TextButton(if (busy) "Pairing…" else "Pair", ::pair, kind = ButtonKind.Primary, enabled = ready)
+            if (error.isNotEmpty()) Label(error, color = Gold)
+        }
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(onFullscreen: (Boolean) -> Unit) {
@@ -71,6 +138,10 @@ fun SettingsScreen(onFullscreen: (Boolean) -> Unit) {
     var version by remember { mutableIntStateOf(0) }
     var importing by remember { mutableStateOf<Uri?>(null) }
     var resetting by remember { mutableStateOf(false) }
+    var unpairing by remember { mutableStateOf(false) }
+    var linked by remember { mutableIntStateOf(0) }
+    // Read again after pairing or unpairing, and when a sync replaces the data.
+    val server = remember(linked, app.sync.status) { app.store.server() }
 
     fun change(transform: (Settings) -> Settings) {
         // Start from the stored copy, which may hold a newly paired board.
@@ -145,9 +216,10 @@ fun SettingsScreen(onFullscreen: (Boolean) -> Unit) {
     val data: @Composable () -> Unit = {
         Panel(Modifier.fillMaxWidth()) {
             Heading("Your data")
-            val summary = remember(version) {
+            val summary = remember(version, server, app.sync.version) {
                 val players = app.store.profiles().size
-                "Stored only on this device: ${decimals(app.store.usage() / 1024.0, 1)} KB for " +
+                val where = if (server != null) "on this device and the venue server" else "only on this device"
+                "Stored $where: ${decimals(app.store.usage() / 1024.0, 1)} KB for " +
                     "$players ${if (players == 1) "player" else "players"} and  ${app.store.history().size} of $HISTORY_LIMIT saved games. " +
                     "Lifetime stats are kept even after old games drop off."
             }
@@ -157,9 +229,12 @@ fun SettingsScreen(onFullscreen: (Boolean) -> Unit) {
                     val day = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
                     export.launch("dartsync-backup-$day.json")
                 })
-                TextButton("Import backup", { pickFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) })
-                TextButton("Reset stats", { resetting = true }, kind = ButtonKind.Danger)
+                if (server == null) {
+                    TextButton("Import backup", { pickFile.launch(arrayOf("application/json", "text/*", "application/octet-stream")) })
+                    TextButton("Reset stats", { resetting = true }, kind = ButtonKind.Danger)
+                }
             }
+            if (server != null) Label("Import and reset are done on the venue server while paired.", color = Muted)
             if (message.isNotEmpty()) Label(message, color = Gold)
         }
     }
@@ -175,6 +250,10 @@ fun SettingsScreen(onFullscreen: (Boolean) -> Unit) {
         }
     }
 
+    val venue: @Composable () -> Unit = {
+        VenuePanel(server, { unpairing = true }, { linked++ })
+    }
+
     Column(Modifier.fillMaxSize()) {
         TopBar("Settings")
         Adaptive(Modifier.fillMaxSize()) { wide ->
@@ -187,6 +266,7 @@ fun SettingsScreen(onFullscreen: (Boolean) -> Unit) {
                         }
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
                             sound()
+                            venue()
                             screen()
                         }
                     }
@@ -194,6 +274,7 @@ fun SettingsScreen(onFullscreen: (Boolean) -> Unit) {
                     dartboard()
                     sound()
                     data()
+                    venue()
                     screen()
                 }
             }
@@ -217,6 +298,13 @@ fun SettingsScreen(onFullscreen: (Boolean) -> Unit) {
                 version++
             }
         }, { importing = null })
+    }
+    if (unpairing) {
+        Confirm("Stop syncing with the venue? Players and history stay on this device.", "Unpair", {
+            unpairing = false
+            app.sync.unpair()
+            linked++
+        }, { unpairing = false })
     }
     if (resetting) {
         Confirm("Clear game history and reset every player's stats?", "Reset", {

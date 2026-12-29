@@ -62,6 +62,8 @@ private fun ProfileStats.toJson(): JSONObject = JSONObject()
         "byGame",
         JSONObject().also { o -> byGame.forEach { (g, r) -> o.put(g, JSONObject().put("games", r.games).put("wins", r.wins)) } },
     )
+    .put("countUpGames", countUpGames)
+    .put("countUpPoints", countUpPoints)
 
 private fun statsFromJson(o: JSONObject): ProfileStats {
     val hits = o.optJSONObject("hits")
@@ -88,8 +90,19 @@ private fun statsFromJson(o: JSONObject): ProfileStats {
             val r = byGame.getJSONObject(key)
             GameRecord(r.optInt("games"), r.optInt("wins"))
         }.orEmpty(),
+        countUpGames = o.optInt("countUpGames"),
+        countUpPoints = o.optInt("countUpPoints"),
     )
 }
+
+fun ServerLink.toJson(): JSONObject = JSONObject()
+    .put("url", url)
+    .put("token", token)
+    .put("board", board)
+    .put("venue", venue)
+
+fun serverLinkFromJson(o: JSONObject) =
+    ServerLink(o.getString("url"), o.getString("token"), o.getString("board"), o.getString("venue"))
 
 fun Profile.toJson(): JSONObject = JSONObject()
     .put("id", id)

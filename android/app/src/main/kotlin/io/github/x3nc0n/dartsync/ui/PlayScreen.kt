@@ -204,6 +204,8 @@ private fun Match(config: MatchConfig, initial: List<Int>, onRematch: (SavedMatc
         popup = null
     }
 
+    LaunchedEffect(events) { app.sync.reportMatch(SavedMatch(config, events)) }
+
     LaunchedEffect(events) {
         if (!botTurn) return@LaunchedEffect
         delay(if (match.turnOver) 1600L else 900L)
@@ -219,18 +221,20 @@ private fun Match(config: MatchConfig, initial: List<Int>, onRematch: (SavedMatc
     }
 
     fun leave(rematch: Boolean) {
-        app.store.record(config, match)
+        app.store.record(config, match, events)
         app.store.clearCurrent()
         if (rematch) {
             val order = config.players.drop(1) + config.players.first()
             onRematch(app.store.startMatch(config.gameId, config.options, order))
         } else {
+            app.sync.reportMatch(null)
             nav("home")
         }
     }
 
     fun quit() {
         app.store.clearCurrent()
+        app.sync.reportMatch(null)
         nav("home")
     }
 

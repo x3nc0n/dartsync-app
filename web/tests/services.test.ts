@@ -24,23 +24,23 @@ function finished(store: Store) {
   c.players[0].id = profile.id;
   const T20 = triple(20);
   const events: MatchEvent[] = [T20, T20, T20, NEXT, MISS, NEXT, T20, triple(19), double(2)];
-  return { c, match: replay(c, events), profile };
+  return { c, match: replay(c, events), events, profile };
 }
 
 describe("Store", () => {
   it("records lifetime stats and history once", () => {
     const store = new Store(memory());
-    const { c, match } = finished(store);
-    expect(store.record(c, match)).toBe(true);
-    expect(store.record(c, match)).toBe(false);
+    const { c, match, events } = finished(store);
+    expect(store.record(c, match, events)).toBe(true);
+    expect(store.record(c, match, events)).toBe(false);
     expect(store.history()).toHaveLength(1);
     expect(store.profiles()[0].stats).toMatchObject({ games: 1, wins: 1, x01Darts: 6, x01Score: 301, bestCheckout: 121, ton80: 1 });
   });
 
   it("round-trips a backup and rejects other files", () => {
     const store = new Store(memory());
-    const { c, match } = finished(store);
-    store.record(c, match);
+    const { c, match, events } = finished(store);
+    store.record(c, match, events);
     const copy = new Store(memory());
     copy.restore(JSON.stringify(store.backup()));
     expect(copy.profiles()).toEqual(store.profiles());
