@@ -26,7 +26,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
@@ -79,28 +79,31 @@ private fun wedge(inner: Double, outer: Double, start: Float): Path {
     }
 }
 
-private val AREAS: List<Area> by lazy {
+/** The segments at [scale] pixels per board unit. */
+private fun areas(scale: Float): List<Area> {
     val r = TOUCH
-    ORDER.flatMapIndexed { index, num ->
+    val k = scale.toDouble()
+    return ORDER.flatMapIndexed { index, num ->
         val start = index * 18f - 99f
         val dark = index % 2 == 0
         val single = if (dark) Black else Cream
         val ring = if (dark) Red else Green
         listOf(
-            Area(innerSingle(num), wedge(r.bull, r.tripleIn, start), single),
-            Area(triple(num), wedge(r.tripleIn, r.tripleOut, start), ring),
-            Area(single(num), wedge(r.tripleOut, r.doubleIn, start), single),
-            Area(double(num), wedge(r.doubleIn, r.doubleOut, start), ring),
+            Area(innerSingle(num), wedge(r.bull * k, r.tripleIn * k, start), single),
+            Area(triple(num), wedge(r.tripleIn * k, r.tripleOut * k, start), ring),
+            Area(single(num), wedge(r.tripleOut * k, r.doubleIn * k, start), single),
+            Area(double(num), wedge(r.doubleIn * k, r.doubleOut * k, start), ring),
         )
-    } + Area(BULL, circle(r.bull.toFloat()), Green) + Area(DBL_BULL, circle(r.dblBull.toFloat()), Red)
+    } + Area(BULL, circle((r.bull * k).toFloat()), Green) + Area(DBL_BULL, circle((r.dblBull * k).toFloat()), Red)
 }
 
-private fun DrawScope.inBoardUnits(draw: DrawScope.() -> Unit) {
+/**
+ * Draws around the board's centre, passing the pixels per board unit. Paths are built at pixel
+ * size because older GPUs (Android 8) smear small paths that are scaled up by the canvas.
+ */
+private fun DrawScope.aroundCentre(draw: DrawScope.(scale: Float) -> Unit) {
     val scale = size.minDimension / (2 * HALF)
-    withTransform({
-        translate(size.width / 2, size.height / 2)
-        scale(scale, scale, Offset.Zero)
-    }, draw)
+    translate(size.width / 2, size.height / 2) { draw(scale) }
 }
 
 private fun DrawScope.centredText(measurer: TextMeasurer, text: String, x: Double, y: Double, height: Float, color: Color) {
@@ -134,6 +137,7 @@ fun Dartboard(
     heat: Map<Int, Int>? = null,
 ) {
     val measurer = rememberTextMeasurer(cacheSize = 32)
+    val paths = remember { HashMap<Float, List<Area>>() }
     val hit by rememberUpdatedState(onHit)
     val glow = remember(highlight) { highlight.toSet() }
     val glowAlpha = pulse(glow.isNotEmpty())
@@ -159,15 +163,15 @@ fun Dartboard(
     ) {
         // The static board is cached in its own layer so animations don't redraw it.
         Canvas(Modifier.fillMaxSize().graphicsLayer()) {
-            inBoardUnits {
-                drawCircle(Surround, 1.22f, Offset.Zero)
-                drawCircle(Wire, 1.01f, Offset.Zero)
+            aroundCentre { scale ->
+                drawCircle(Surround, 1.22f * scale, Offset.Zero)
+                drawCircle(Wire, 1.01f * scale, Offset.Zero)
                 val max = heat?.filterKeys { it != MISS }?.values?.maxOrNull() ?: 1
-                for (area in AREAS) {
+                for (area in paths.getOrPut(scale) { areas(scale) }) {
                     drawPath(area.path, if (heat == null) area.color else Cold)
                     val count = heat?.get(area.id) ?: 0
                     if (count > 0) drawPath(area.path, Heat, alpha = 0.25f + 0.75f * sqrt(count.toFloat() / max(max, 1)))
-                    drawPath(area.path, Wire, style = Stroke(0.006f))
+                    drawPath(area.path, Wire, style = Stroke(0.006f * scale))
                 }
             }
             ORDER.forEachIndexed { i, num ->
@@ -176,11 +180,11 @@ fun Dartboard(
             }
         }
         Canvas(Modifier.fillMaxSize()) {
-            inBoardUnits {
-                for (area in AREAS) {
+            aroundCentre { scale ->
+                for (area in paths.getOrPut(scale) { areas(scale) }) {
                     if (area.id in glow) {
                         drawPath(area.path, Gold, alpha = glowAlpha.value)
-                        drawPath(area.path, Color.White, alpha = glowAlpha.value, style = Stroke(0.014f))
+                        drawPath(area.path, Color.White, alpha = glowAlpha.value, style = Stroke(0.014f * scale))
                     }
                     if (area.id == flash && flashAlpha.value > 0f) drawPath(area.path, Color.White, alpha = flashAlpha.value)
                 }

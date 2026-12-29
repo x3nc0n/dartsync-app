@@ -75,12 +75,13 @@ fun DartSyncApp(app: DartApp, onFullscreen: (Boolean) -> Unit) {
         }
     }
 
-    // A wall-mounted tablet is read from a distance: enlarge the 960x600 design to fill bigger screens.
+    // Fit the 960x600 design to tablets: larger for reading from a distance, smaller on dense
+    // 8" screens such as the ThinkSmart View (788x492dp). Phones are left alone.
     val window = LocalWindowInfo.current.containerSize
     val base = LocalDensity.current
     val long = max(window.width, window.height) / base.density
     val short = min(window.width, window.height) / base.density
-    val scale = if (short >= 600) min(long / 960f, short / 600f).coerceIn(1f, 1.5f) else 1f
+    val scale = if (short >= 480) min(long / 960f, short / 600f).coerceIn(0.8f, 1.5f) else 1f
 
     CompositionLocalProvider(
         LocalDensity provides Density(base.density * scale, base.fontScale),

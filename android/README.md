@@ -13,6 +13,8 @@ adb install -r app/build/outputs/apk/preview/app-preview.apk
 
 `preview` is optimised like a release, signed with your local debug key, and installs as `io.github.x3nc0n.dartsync.preview`.
 
+The separate `webhost` module serves the web version from the device; see [`../web/README.md`](../web/README.md). It is only part of the build when `web/out` exists, so the F-Droid build does not include it.
+
 ## First connection
 
 1. Turn on Bluetooth and power the board.

@@ -32,6 +32,19 @@ function App() {
   return <Home />;
 }
 
+// Dense 8" tablets such as the ThinkSmart View report only ~788x492 CSS px, so lay the page
+// out at the 960x600 design size and let the browser scale it down to fit.
+const portrait = matchMedia("(orientation: portrait)");
+function fitViewport() {
+  const short = Math.min(screen.width, screen.height);
+  const width = short >= 480 && short < 600 ? (portrait.matches ? 600 : 960) : null;
+  if (width) {
+    document.querySelector('meta[name="viewport"]')?.setAttribute("content", `width=${width}, viewport-fit=cover`);
+  }
+}
+fitViewport();
+portrait.addEventListener("change", fitViewport);
+
 render(<App />, document.getElementById("app")!);
 
 if ("serviceWorker" in navigator && import.meta.env.PROD) {

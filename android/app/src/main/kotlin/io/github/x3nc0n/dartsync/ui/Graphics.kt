@@ -10,9 +10,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Matrix
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -51,15 +52,18 @@ private val ICONS = mapOf(
 @Composable
 fun GameIcon(id: String, color: Color, modifier: Modifier = Modifier) {
     val icon = ICONS[id] ?: return
-    val paths = remember(id) { icon.paths.map { PathParser().parsePathString(it).toPath() } }
+    val paths = remember(id) { HashMap<Float, List<Path>>() }
     val measurer = rememberTextMeasurer()
     Canvas(modifier) {
         val unit = size.minDimension / 48f
-        scale(unit, unit, Offset.Zero) {
-            val stroke = Stroke(3f, cap = StrokeCap.Round, join = StrokeJoin.Round)
-            paths.forEach { drawPath(it, color, style = stroke) }
-            icon.circles.forEach { (x, y, r) -> drawCircle(color, r, Offset(x, y), style = stroke) }
+        // Scaled here rather than by the canvas, which blurs small paths on older GPUs.
+        val scaled = paths.getOrPut(unit) {
+            val matrix = Matrix().apply { scale(unit, unit) }
+            icon.paths.map { PathParser().parsePathString(it).toPath().apply { transform(matrix) } }
         }
+        val stroke = Stroke(3f * unit, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        scaled.forEach { drawPath(it, color, style = stroke) }
+        icon.circles.forEach { (x, y, r) -> drawCircle(color, r * unit, Offset(x * unit, y * unit), style = stroke) }
         icon.text?.let { (text, height) ->
             val layout = measurer.measure(
                 text,

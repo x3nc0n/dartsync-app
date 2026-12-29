@@ -10,9 +10,23 @@ The whole app, including sounds and fonts, is about 550 KB. Player data is typic
 
 ## Running it on the ThinkSmart
 
-Use **Chrome**. Web Bluetooth is not available in Android WebView or Firefox, and it only works on `https://` pages or on `http://localhost`.
+Use **Chrome** or another Chromium browser with Web Bluetooth, such as Brave. It is not available in Android WebView or Firefox, and it only works on `https://` pages or on `http://localhost`.
 
 ### Option A: serve it from the device (works with no network)
+
+#### With the small server app
+
+`android/webhost` wraps the built site in a little app, **DartSync Web**, that serves it on `http://127.0.0.1:8080` and opens it in Brave (or your default browser). It also starts after a reboot.
+
+```bash
+pnpm install && pnpm build          # in web/
+./gradlew :webhost:assembleDebug    # in android/, Windows: .\gradlew.bat
+adb install -r webhost/build/outputs/apk/debug/webhost-debug.apk
+```
+
+Open **DartSync Web** and tap **Start server and open scoreboard**. In the browser menu, **Add to Home screen** should open it without the address bar. After installing an update, reload twice. If Android reports a signature mismatch, uninstall the old server app first; player data is stored by the browser, not by the app.
+
+#### With Termux
 
 1. Build on a computer, in this folder: `pnpm install && pnpm build`.
 2. Copy the `out` folder and `scripts/serve.mjs` to the device, keeping that layout (`dartsync/out`, `dartsync/scripts/serve.mjs`).
