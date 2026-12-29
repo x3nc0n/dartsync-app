@@ -52,7 +52,8 @@ function announce(config: MatchConfig, match: MatchState, event: MatchEvent): Om
   const note = match.turnNote ?? result.note;
   if (result.bust) {
     say("Bust");
-    return { title: "BUST", detail: "Score restored", big: true };
+    const why = result.note !== "BUST" ? result.note : undefined;
+    return { title: "BUST", detail: why ?? "Score restored", big: true };
   }
   if (config.gameId === "x01" && match.turnOver && turn.score >= 100) {
     say(String(turn.score));

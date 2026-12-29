@@ -57,7 +57,7 @@ object X01 : Game<X01Data>(
         OptionSpec(
             "out", "Finish on",
             listOf(Choice("straight", "Any"), Choice("double", "Double out"), Choice("master", "Master out")),
-            "double",
+            "straight",
         ),
         OptionSpec("rounds", "Round limit", numberChoices(10, 15, 20) + Choice(0, "None"), 20),
     ),
@@ -76,7 +76,13 @@ object X01 : Game<X01Data>(
         val out = ctx.config.options.str("out")
         val left = data.score[p] - seg.value
         if (left < 0 || (left == 0 && !canFinish(seg, out)) || (left == 1 && out != "straight")) {
-            return DartResult(bust = true, note = "BUST")
+            val why = when {
+                left < 0 -> "BUST"
+                left == 1 -> "Can't leave 1"
+                out == "master" -> "Finish on a double or triple"
+                else -> "Finish on a double"
+            }
+            return DartResult(bust = true, note = why)
         }
         data.score[p] = left
         return DartResult(score = seg.value, winner = if (left == 0) p else null)

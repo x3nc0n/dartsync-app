@@ -63,7 +63,7 @@ export const x01: GameDef<X01Data> = {
   options: [
     { key: "start", label: "Start score", default: 501, choices: [301, 501, 701].map((v) => ({ value: v, label: String(v) })) },
     { key: "in", label: "Start on", default: "straight", choices: [{ value: "straight", label: "Any" }, { value: "double", label: "Double in" }] },
-    { key: "out", label: "Finish on", default: "double", choices: [{ value: "straight", label: "Any" }, { value: "double", label: "Double out" }, { value: "master", label: "Master out" }] },
+    { key: "out", label: "Finish on", default: "straight", choices: [{ value: "straight", label: "Any" }, { value: "double", label: "Double out" }, { value: "master", label: "Master out" }] },
     { key: "rounds", label: "Round limit", default: 20, choices: [{ value: 10, label: "10" }, { value: 15, label: "15" }, { value: 20, label: "20" }, { value: 0, label: "None" }] },
   ],
   init: ({ players, options }) => ({
@@ -79,7 +79,8 @@ export const x01: GameDef<X01Data> = {
     const out = outRule(ctx.config.options);
     const left = data.score[p] - seg.value;
     if (left < 0 || (left === 0 && !canFinish(seg, out)) || (left === 1 && out !== "straight")) {
-      return { bust: true, note: "BUST" };
+      const why = left < 0 ? "BUST" : left === 1 ? "Can't leave 1" : out === "master" ? "Finish on a double or triple" : "Finish on a double";
+      return { bust: true, note: why };
     }
     data.score[p] = left;
     return left === 0 ? { score: seg.value, winner: p } : { score: seg.value };

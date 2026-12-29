@@ -41,7 +41,7 @@ private fun main(c: MatchConfig, events: List<Int>, player: Int) = replay(c, eve
 private val T20 = triple(20)
 
 class GamesTest {
-    private val x01 = config("x01", mapOf("start" to 301))
+    private val x01 = config("x01", mapOf("start" to 301, "out" to "double"))
 
     /** P0 reaches 121, P1 just misses. */
     private val toOneTwentyOne = listOf(T20, T20, T20, NEXT, MISS, NEXT)

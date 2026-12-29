@@ -114,7 +114,8 @@ private fun announce(sounds: Sounds, config: MatchConfig, match: MatchState, eve
     val note = match.turnNote ?: result.note
     if (result.bust) {
         sounds.say("Bust")
-        return Popup(key, "BUST", "Score restored", big = true)
+        val why = result.note?.takeIf { it != "BUST" }
+        return Popup(key, "BUST", why ?: "Score restored", big = true)
     }
     if (config.gameId == "x01" && match.turnOver && turn.score >= 100) {
         sounds.say(turn.score.toString())

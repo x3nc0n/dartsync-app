@@ -15,7 +15,7 @@ const view = (c: MatchConfig, events: MatchEvent[], player: number) => {
 const T20 = triple(20);
 
 describe("01", () => {
-  const c = config("x01", { start: 301 });
+  const c = config("x01", { start: 301, out: "double" });
   // P0 reaches 121, P1 just misses.
   const toOneTwentyOne: MatchEvent[] = [T20, T20, T20, NEXT, MISS, NEXT];
 
@@ -39,6 +39,13 @@ describe("01", () => {
     const events = [...toOneTwentyOne, T20, single(11), NEXT, NEXT];
     expect(view(c, events, 0)).toBe("50");
     expect(replay(c, [...events, DBL_BULL]).winners).toEqual([0]);
+  });
+
+  it("finishes on any segment unless a stricter rule is chosen", () => {
+    const events = [...toOneTwentyOne, T20, single(11), NEXT, NEXT, T20]; // P0 needs 50 and throws 60
+    const open = config("x01", { start: 301 });
+    expect(view(open, events, 0)).toBe("50");
+    expect(replay(open, [...events.slice(0, -1), single(17), single(17), single(16)]).winners).toEqual([0]);
   });
 
   it("ignores darts after three until Next, and treats the board button as Next", () => {
