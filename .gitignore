@@ -15,12 +15,8 @@
 /playwright-report/
 /playwright/.cache/
 
-# next.js
-/.next/
+# build output
 /out/
-
-# production
-/build
 /dist
 
 # misc
@@ -42,12 +38,8 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
 # IDE - VSCode
 .vscode/*
@@ -68,6 +60,7 @@ next-env.d.ts
 Thumbs.db
 .cache
 .temp
+.impeccable/
 *.swp
 *.swo
 *~
