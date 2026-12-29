@@ -4,8 +4,7 @@ import io.github.x3nc0n.dartsync.core.BUTTON
 import io.github.x3nc0n.dartsync.core.MISS
 
 /*
- * Granboard notification codes, taken from the protocol mapping in
- * https://github.com/bastiennoel93/granboard-app (MIT).
+ * Granboard notification codes.
  * This project is not affiliated with the Granboard maker.
  */
 
