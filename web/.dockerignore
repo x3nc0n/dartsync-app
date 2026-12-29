@@ -1,0 +1,6 @@
+node_modules
+out
+out-server
+test-results
+playwright-report
+.env*

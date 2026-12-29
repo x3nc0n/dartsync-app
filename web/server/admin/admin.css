@@ -1,0 +1,325 @@
+/* The venue dashboard shares the board app's colours and controls; this adds its layouts. */
+body {
+  user-select: text;
+}
+
+a {
+  color: var(--gold);
+}
+
+a.button {
+  text-decoration: none;
+  color: var(--text);
+}
+
+a.button.on {
+  background: var(--text);
+  color: var(--ink);
+  border-color: var(--text);
+}
+
+input[type="password"],
+select {
+  font: inherit;
+  color: var(--text);
+  background: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  min-height: 48px;
+  padding: 0 0.9rem;
+  width: 100%;
+}
+
+label:not(.button) {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: var(--muted);
+}
+
+.topbar {
+  flex-wrap: wrap;
+}
+
+.topbar nav {
+  flex-wrap: wrap;
+}
+
+.signin {
+  width: min(24rem, calc(100% - 2rem));
+  margin: 15vh auto 0;
+}
+
+.admin {
+  padding: 1rem;
+}
+
+.warning {
+  color: #ff8a93;
+  padding-bottom: 0.75rem;
+}
+
+.summary {
+  color: var(--muted);
+  margin-bottom: 0.75rem;
+}
+
+.live {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.live header,
+.players aside header {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.offline {
+  opacity: 0.55;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.status::before {
+  content: "";
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--muted);
+}
+
+.status.ready::before {
+  background: #3ddc97;
+}
+
+.status.idle::before {
+  background: var(--gold);
+}
+
+.live-game {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.live-game > span:last-child {
+  margin-left: auto;
+}
+
+.live-players {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.live-players li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.live-players li.active,
+.live-players li.won {
+  background: color-mix(in srgb, var(--p) 35%, var(--surface));
+}
+
+.live-players li.won {
+  outline: 2px solid var(--gold);
+}
+
+.live-players .score {
+  font-size: 2.25rem;
+  line-height: 1.1;
+}
+
+.live-turn {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+}
+
+.live-turn .slot {
+  min-height: 46px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.players {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.players > * {
+  min-width: 0;
+}
+
+.players.with-detail {
+  grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+}
+
+.players .heatmap .board {
+  max-height: 20rem;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.table {
+  overflow-x: auto;
+}
+
+.table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.table th,
+.table td {
+  padding: 0.35rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+  white-space: nowrap;
+}
+
+.table th:first-child {
+  text-align: left;
+}
+
+.table th a {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: var(--text);
+  min-height: 40px;
+}
+
+.table tr.selected {
+  background: var(--raised);
+}
+
+.table td.sorted {
+  color: var(--gold);
+  font-weight: 800;
+}
+
+button.sort {
+  background: none;
+  border: 0;
+  padding: 0.25rem;
+  min-height: 40px;
+  color: var(--muted);
+}
+
+[aria-sort="descending"] button.sort {
+  color: var(--gold);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.code {
+  font-family: "Barlow Condensed", sans-serif;
+  font-size: 4.5rem;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel p.code {
+  color: var(--gold);
+}
+
+.boards,
+.matches {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.boards li,
+.matches li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-bottom: 0.5rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.boards small,
+.matches small {
+  color: var(--muted);
+}
+
+.matches strong {
+  display: block;
+}
+
+@media (max-width: 800px) {
+  .columns,
+  .players.with-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* The chosen player's details come before the long table on a small screen. */
+  .players aside {
+    order: -1;
+  }
+
+  .topbar h1 {
+    flex: 1;
+  }
+
+  .topbar .spacer {
+    display: none;
+  }
+
+  .topbar nav {
+    order: 1;
+    width: 100%;
+  }
+
+  .topbar nav .button {
+    flex: 1;
+    padding-inline: 0.25rem;
+  }
+
+  .toolbar .add {
+    width: 100%;
+  }
+
+  .toolbar .add input {
+    min-width: 0;
+  }
+}

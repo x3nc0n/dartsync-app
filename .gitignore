@@ -1,7 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
 
 # dependencies
-/node_modules
+node_modules/
 /.pnp
 .pnp.js
 .yarn/install-state.gz
@@ -9,19 +9,29 @@
 .pnpm-debug.log
 
 # testing
-/coverage
+coverage/
 *.lcov
-/test-results/
-/playwright-report/
-/playwright/.cache/
+test-results/
+playwright-report/
+playwright/.cache/
 
-# next.js
-/.next/
-/out/
+# build output
+/web/out/
+/web/out-server/
+dist/
 
-# production
-/build
-/dist
+# android
+/android/build/
+/android/app/build/
+/android/webhost/build/
+.gradle/
+.kotlin/
+local.properties
+keystore.properties
+*.jks
+*.keystore
+*.apk
+*.aab
 
 # misc
 .DS_Store
@@ -42,12 +52,8 @@ yarn-error.log*
 .env.test.local
 .env.production.local
 
-# vercel
-.vercel
-
 # typescript
 *.tsbuildinfo
-next-env.d.ts
 
 # IDE - VSCode
 .vscode/*
@@ -68,6 +74,7 @@ next-env.d.ts
 Thumbs.db
 .cache
 .temp
+.impeccable/
 *.swp
 *.swo
 *~

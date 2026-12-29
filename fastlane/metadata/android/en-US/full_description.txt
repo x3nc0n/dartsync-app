@@ -1,0 +1,15 @@
+DartSync turns a tablet or touch screen into a scoreboard for a Granboard electronic dartboard. Darts are scored over Bluetooth, or by tapping the on-screen board.
+
+<b>Games:</b> 01 (301, 501, 701), Cricket, Count Up, Gotcha, Killer, Shanghai, Baseball, Halve It, Round the Clock and Bob's 27.
+
+<b>Features</b>
+<ul>
+<li>1 to 8 players: saved profiles, guests and three computer opponents</li>
+<li>Averages, marks per round, hit heatmaps, leaderboard and match history</li>
+<li>Undo, sound effects and an optional spoken caller</li>
+<li>Backup and restore to a file</li>
+<li>Optional sync with your own self-hosted venue server, to share players and stats between boards</li>
+<li>No accounts, ads or tracking. The network is only used if you pair a venue server.</li>
+</ul>
+
+This app was written by an AI coding agent under human direction. It is not affiliated with or endorsed by the makers of Granboard.
