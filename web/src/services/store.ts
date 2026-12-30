@@ -1,5 +1,6 @@
 import { getGame } from "../core/games";
 import { context, type MatchState } from "../core/match";
+import { upgradeHits, upgradeSegment } from "../core/segments";
 import type { MatchConfig, MatchEvent, Options, PlayerInfo } from "../core/types";
 
 export const HISTORY_LIMIT = 300;
@@ -96,6 +97,8 @@ export const emptyStats = (): ProfileStats => ({
   countUpGames: 0, countUpPoints: 0,
 });
 
+const upgradeProfile = (p: Profile): Profile => ({ ...p, stats: { ...p.stats, hits: upgradeHits(p.stats.hits ?? {}) } });
+
 /** Points per round (three darts) in 01. */
 export const average = (s: ProfileStats) => (s.x01Darts ? (s.x01Score / s.x01Darts) * 3 : 0);
 export const ppd = (s: ProfileStats) => (s.x01Darts ? s.x01Score / s.x01Darts : 0);
@@ -188,17 +191,27 @@ export class Store {
     }
   }
 
-  profiles = () => this.read<Profile[]>("profiles", []);
+  profiles = () => this.read<Profile[]>("profiles", []).map(upgradeProfile);
   saveProfiles = (p: Profile[]) => this.write("profiles", p);
   history = () => this.read<HistoryEntry[]>("history", []);
   settings = (): Settings => ({ sound: true, voice: false, volume: 0.7, ...this.read<Partial<Settings>>("settings", {}) });
   saveSettings = (s: Settings) => this.write("settings", s);
-  current = () => this.read<SavedMatch | null>("current", null);
+  current = () => {
+    const match = this.read<SavedMatch | null>("current", null);
+    return match && { ...match, events: match.events.map(upgradeSegment) };
+  };
   saveCurrent = (m: SavedMatch) => this.write("current", m);
   clearCurrent = () => this.kv.removeItem(PREFIX + "current");
 
   server = () => this.read<ServerLink | null>("server", null);
-  outbox = () => this.read<SyncOp[]>("outbox", []);
+  outbox = () =>
+    this.read<SyncOp[]>("outbox", []).map((op) =>
+      op.type === "player"
+        ? { ...op, player: upgradeProfile(op.player) }
+        : op.type === "match"
+          ? { ...op, events: op.events.map(upgradeSegment) }
+          : op,
+    );
   /** Called after a change is queued, so it can be sent straight away. */
   onQueued?: () => void;
 

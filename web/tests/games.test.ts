@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { checkout } from "../src/core/games/x01";
 import { GAMES, getGame } from "../src/core/games";
-import { TOUCH, botThrow, centreOf, segmentAt } from "../src/core/geometry";
+import { ORDER, TOUCH, botThrow, centreOf, segmentAt } from "../src/core/geometry";
 import { context, replay } from "../src/core/match";
-import { BUTTON, DBL_BULL, MISS, double, innerSingle, segment, single, triple } from "../src/core/segments";
+import { BUTTON, DBL_BULL, MISS, allOf, double, innerSingle, segment, single, triple } from "../src/core/segments";
 import { NEXT, type MatchConfig, type MatchEvent } from "../src/core/types";
 import { config } from "./helpers";
 
@@ -147,7 +147,7 @@ describe("party and practice games", () => {
 
 describe("geometry", () => {
   it("maps every segment centre back to itself on real and touch boards", () => {
-    for (let id = 0; id < 80; id++) {
+    for (const id of ORDER.flatMap(allOf)) {
       expect(segmentAt(...centreOf(id)), segment(id).name).toBe(id);
       expect(segmentAt(...centreOf(id, TOUCH), TOUCH), segment(id).name).toBe(id);
     }

@@ -110,7 +110,6 @@ public class LocalServer extends Service {
             case "svg": return "image/svg+xml";
             case "png": return "image/png";
             case "woff2": return "font/woff2";
-            case "mp3": return "audio/mpeg";
             default: return "application/octet-stream";
         }
     }

@@ -1,6 +1,6 @@
 /** Everything from the network is rebuilt field by field, so nothing unexpected is stored. */
 import { GAMES } from "../src/core/games";
-import { BUTTON } from "../src/core/segments";
+import { BUTTON, segment, upgradeHits, upgradeSegment } from "../src/core/segments";
 import { NEXT, type MatchConfig, type MatchEvent, type Options, type PlayerInfo } from "../src/core/types";
 import { emptyStats, type HistoryEntry, type Profile, type ProfileStats } from "../src/services/store";
 
@@ -48,7 +48,7 @@ export function stats(v: unknown): ProfileStats {
     const value = source[key];
     if (key !== "hits" && key !== "byGame" && typeof value === "number" && Number.isFinite(value)) result[key] = value;
   }
-  result.hits = counts(source.hits);
+  result.hits = upgradeHits(counts(source.hits));
   for (const [game, record] of Object.entries(object(source.byGame ?? {}, "stats"))) {
     if (!GAMES.some((g) => g.id === game)) continue;
     const { games = 0, wins = 0 } = counts(record);
@@ -84,9 +84,10 @@ export function matchConfig(v: unknown): MatchConfig {
 }
 
 export function events(v: unknown): MatchEvent[] {
-  return array(v, "events", MAX_EVENTS).map((e) =>
-    Number.isInteger(e) && (e as number) >= NEXT && (e as number) <= BUTTON ? (e as number) : fail("event"),
-  );
+  return array(v, "events", MAX_EVENTS).map((e) => {
+    const id = Number.isInteger(e) ? upgradeSegment(e as number) : NaN;
+    return id === NEXT || id === BUTTON || segment(id).id === id ? id : fail("event");
+  });
 }
 
 export function historyEntry(v: unknown): HistoryEntry {

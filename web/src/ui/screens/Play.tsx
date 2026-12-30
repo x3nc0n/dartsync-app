@@ -40,13 +40,13 @@ function announce(config: MatchConfig, match: MatchState, event: MatchEvent): Om
   const allTriple = complete && turn.darts.every((id) => segment(id).mult === 3);
 
   if (match.winners) play("victory");
-  else if (result.bust) play("game-over");
-  else if (allMissed) play("goat");
-  else if (allTriple) play("horse");
-  else if (seg.id === MISS) play("dart-miss");
+  else if (result.bust) play("bust");
+  else if (allMissed) play("all-miss");
+  else if (allTriple) play("all-triple");
+  else if (seg.id === MISS) play("miss");
   else if (seg.id === DBL_BULL) play("double-bull");
   else if (seg.id === BULL) play("bull");
-  else if (config.gameId === "cricket" && result.marks) play("sifflet", Math.min(result.marks, 3));
+  else if (config.gameId === "cricket" && result.marks) play("mark", Math.min(result.marks, 3));
   else blip(seg.mult);
 
   const note = match.turnNote ?? result.note;
