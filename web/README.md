@@ -43,7 +43,7 @@ After the first load the app is cached and opens without the server. Start the s
 
 ### Option B: host it
 
-Any static HTTPS host works; the included workflow deploys to Azure Static Web Apps. Open the address once on the device and add it to the home screen.
+Any static HTTPS host works. Open the address once on the device and add it to the home screen.
 
 A plain `http://192.168.x.x` address from another machine will load but cannot connect to the board unless you add that origin to `chrome://flags/#unsafely-treat-insecure-origin-as-secure`.
 

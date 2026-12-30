@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { replay } from "../src/core/match";
 import { BUTTON, DBL_BULL, MISS, double, triple } from "../src/core/segments";
+import * as valid from "../server/validate";
 import { NEXT, type MatchEvent } from "../src/core/types";
 import { decodeHit } from "../src/services/ble";
 import { Store, type KeyValue } from "../src/services/store";
@@ -47,6 +48,18 @@ describe("Store", () => {
     expect(copy.history()).toEqual(store.history());
     expect(() => copy.restore('{"app":"other"}')).toThrow("Not a DartSync backup");
     expect(copy.profiles()).toHaveLength(1);
+  });
+
+  it("converts data saved with the old segment numbers", () => {
+    const kv = memory();
+    const store = new Store(kv);
+    // Old 79 was D20; 220 is D20 and 216 is D16 under the current numbering.
+    kv.setItem("dartsync.profiles", JSON.stringify([{ id: "a", stats: { hits: { 79: 2, 220: 1, 216: 4, 81: 3 } } }]));
+    expect(store.profiles()[0].stats.hits).toEqual({ [double(20)]: 3, [double(16)]: 4, [DBL_BULL]: 3 });
+    store.saveCurrent({ config: config("x01"), events: [1, 82, NEXT, 84] });
+    expect(store.current()?.events).toEqual([triple(1), MISS, NEXT, BUTTON]);
+    expect(valid.events([1, 82, NEXT, 84, double(16)])).toEqual([triple(1), MISS, NEXT, BUTTON, double(16)]);
+    expect(() => valid.events([99])).toThrow("Invalid event");
   });
 
   it("reports a full device instead of throwing", () => {

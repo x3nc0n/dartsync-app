@@ -1,13 +1,15 @@
-/**
- * Segment IDs follow the Granboard layout: four per number (inner single, triple,
- * outer single, double), then bull, double bull, miss, bust and the board button.
- */
+/** A segment ID is its ring's base plus its number, so D16 is 216. */
 export type SegmentId = number;
 
-export const BULL: SegmentId = 80;
-export const DBL_BULL: SegmentId = 81;
-export const MISS: SegmentId = 82;
-export const BUTTON: SegmentId = 84;
+const OUTER = 100;
+const DOUBLE = 200;
+const TRIPLE = 300;
+const INNER = 400;
+
+export const BULL: SegmentId = OUTER + 25;
+export const DBL_BULL: SegmentId = DOUBLE + 25;
+export const MISS: SegmentId = 900;
+export const BUTTON: SegmentId = 901;
 
 export interface Segment {
   id: SegmentId;
@@ -19,27 +21,48 @@ export interface Segment {
   name: string;
 }
 
-function build(id: SegmentId): Segment {
-  if (id >= 0 && id < 80) {
-    const num = Math.floor(id / 4) + 1;
-    const mult = id % 4 === 1 ? 3 : id % 4 === 3 ? 2 : 1;
-    const prefix = mult === 3 ? "T" : mult === 2 ? "D" : "";
-    return { id, num, mult, value: num * mult, name: `${prefix}${num}` };
-  }
-  if (id === BULL) return { id, num: 25, mult: 1, value: 25, name: "BULL" };
-  if (id === DBL_BULL) return { id, num: 25, mult: 2, value: 50, name: "D-BULL" };
-  return { id: MISS, num: 0, mult: 0, value: 0, name: "MISS" };
-}
-
-const SEGMENTS = Array.from({ length: 83 }, (_, i) => build(i));
-
-export const segment = (id: SegmentId): Segment => SEGMENTS[id] ?? SEGMENTS[MISS];
-
-export const single = (n: number) => (n === 25 ? BULL : (n - 1) * 4 + 2);
-export const innerSingle = (n: number) => (n === 25 ? BULL : (n - 1) * 4);
-export const triple = (n: number) => (n === 25 ? DBL_BULL : (n - 1) * 4 + 1);
-export const double = (n: number) => (n === 25 ? DBL_BULL : (n - 1) * 4 + 3);
+export const single = (n: number) => OUTER + n;
+export const innerSingle = (n: number) => (n === 25 ? BULL : INNER + n);
+export const triple = (n: number) => (n === 25 ? DBL_BULL : TRIPLE + n);
+export const double = (n: number) => DOUBLE + n;
 
 /** Every segment belonging to a number, used for board highlighting. */
 export const allOf = (n: number): SegmentId[] =>
-  n === 25 ? [BULL, DBL_BULL] : [0, 1, 2, 3].map((k) => (n - 1) * 4 + k);
+  n === 25 ? [BULL, DBL_BULL] : [innerSingle(n), triple(n), single(n), double(n)];
+
+const entry = (id: SegmentId, num: number, mult: Segment["mult"], name: string): [SegmentId, Segment] => [
+  id,
+  { id, num, mult, value: num * mult, name },
+];
+
+const NONE: Segment = entry(MISS, 0, 0, "MISS")[1];
+
+const SEGMENTS = new Map<SegmentId, Segment>([
+  ...Array.from({ length: 20 }, (_, i) => i + 1).flatMap((n) => [
+    entry(innerSingle(n), n, 1, `${n}`),
+    entry(single(n), n, 1, `${n}`),
+    entry(double(n), n, 2, `D${n}`),
+    entry(triple(n), n, 3, `T${n}`),
+  ]),
+  entry(BULL, 25, 1, "BULL"),
+  entry(DBL_BULL, 25, 2, "D-BULL"),
+  [MISS, NONE],
+]);
+
+export const segment = (id: SegmentId): Segment => SEGMENTS.get(id) ?? NONE;
+
+/** Data saved before the current numbering used 0-84. Other values are returned unchanged. */
+export function upgradeSegment(id: number): number {
+  if (id < 0 || id > 84) return id;
+  if (id < 80) return [innerSingle, triple, single, double][id % 4](Math.floor(id / 4) + 1);
+  return id === 80 ? BULL : id === 81 ? DBL_BULL : id === 84 ? BUTTON : MISS;
+}
+
+export function upgradeHits(hits: Record<number, number>): Record<number, number> {
+  const result: Record<number, number> = {};
+  for (const [key, n] of Object.entries(hits)) {
+    const id = upgradeSegment(Number(key));
+    result[id] = (result[id] ?? 0) + n;
+  }
+  return result;
+}

@@ -3,6 +3,7 @@ package io.github.x3nc0n.dartsync.data
 import io.github.x3nc0n.dartsync.core.MatchConfig
 import io.github.x3nc0n.dartsync.core.Options
 import io.github.x3nc0n.dartsync.core.PlayerInfo
+import io.github.x3nc0n.dartsync.core.upgradeSegment
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -85,7 +86,9 @@ private fun statsFromJson(o: JSONObject): ProfileStats {
         busts = o.optInt("busts"),
         streak = o.optInt("streak"),
         bestStreak = o.optInt("bestStreak"),
-        hits = hits?.keyList()?.associate { it.toInt() to hits.getInt(it) }.orEmpty(),
+        // Old and new numbers for one segment can both be present after a sync, so add them up.
+        hits = hits?.keyList()?.groupingBy { upgradeSegment(it.toInt()) }
+            ?.fold(0) { sum, key -> sum + hits.getInt(key) }.orEmpty(),
         byGame = byGame?.keyList()?.associateWith { key ->
             val r = byGame.getJSONObject(key)
             GameRecord(r.optInt("games"), r.optInt("wins"))
@@ -184,7 +187,7 @@ fun savedMatchFromJson(o: JSONObject): SavedMatch {
         startedAt = c.getLong("startedAt"),
     )
     require(config.players.isNotEmpty())
-    return SavedMatch(config, o.getJSONArray("events").ints())
+    return SavedMatch(config, o.getJSONArray("events").ints().map(::upgradeSegment))
 }
 
 fun LastSetup.toJson(): JSONObject = JSONObject()

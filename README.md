@@ -38,7 +38,7 @@ The apps and server are tested with unit and browser tests. The Android app runs
 
 ## Credits and AI disclosure
 
-Forked from [bastiennoel93/granboard-app](https://github.com/bastiennoel93/granboard-app), which worked out the Granboard Bluetooth protocol used here. The rebuild, including both apps and this documentation, was written by an AI coding agent (GitHub Copilot) under human direction.
+The apps, server and this documentation were written by an AI coding agent (GitHub Copilot) under human direction.
 
 This project is not affiliated with or endorsed by the makers of Granboard.
 

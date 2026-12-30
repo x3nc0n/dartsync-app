@@ -18,7 +18,7 @@ Builds:
     subdir: android/app
     gradle:
       - yes
-    # The web app is not part of the APK and has audio without a clear licence.
+    # The web app is not part of the APK.
     rm:
       - web
 

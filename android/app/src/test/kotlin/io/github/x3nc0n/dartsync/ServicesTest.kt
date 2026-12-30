@@ -183,6 +183,17 @@ class ServicesTest {
     }
 
     @Test
+    fun convertsDataSavedWithTheOldSegmentNumbers() {
+        val kv = Memory()
+        val store = Store(kv)
+        // Old 79 was D20; 216 is D16 under the current numbering.
+        kv.set("profiles", """[{"id":"a","name":"Dad","stats":{"hits":{"79":2,"220":1,"216":4,"81":3}}}]""")
+        assertEquals(mapOf(double(20) to 3, double(16) to 4, DBL_BULL to 3), store.profiles()[0].stats.hits)
+        store.saveCurrent(SavedMatch(config("x01"), listOf(1, 82, NEXT, 84)))
+        assertEquals(listOf(triple(1), MISS, NEXT, BUTTON), store.current()?.events)
+    }
+
+    @Test
     fun decodesBoardNotifications() {
         fun decode(text: String) = decodeHit(text.encodeToByteArray())
         assertEquals(triple(1), decode("2.4@"))

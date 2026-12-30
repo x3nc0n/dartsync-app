@@ -7,10 +7,12 @@ import io.github.x3nc0n.dartsync.core.KillerData
 import io.github.x3nc0n.dartsync.core.MISS
 import io.github.x3nc0n.dartsync.core.MatchConfig
 import io.github.x3nc0n.dartsync.core.NEXT
+import io.github.x3nc0n.dartsync.core.ORDER
 import io.github.x3nc0n.dartsync.core.Options
 import io.github.x3nc0n.dartsync.core.PlayerInfo
 import io.github.x3nc0n.dartsync.core.REAL
 import io.github.x3nc0n.dartsync.core.TOUCH
+import io.github.x3nc0n.dartsync.core.allOf
 import io.github.x3nc0n.dartsync.core.botThrow
 import io.github.x3nc0n.dartsync.core.centreOf
 import io.github.x3nc0n.dartsync.core.checkout
@@ -156,7 +158,7 @@ class GamesTest {
 
     @Test
     fun everySegmentCentreMapsBackToItself() {
-        for (id in 0 until 80) {
+        for (id in ORDER.flatMap(::allOf)) {
             for (rings in listOf(REAL, TOUCH)) {
                 val (x, y) = centreOf(id, rings)
                 assertEquals(segment(id).name, id, segmentAt(x, y, rings))

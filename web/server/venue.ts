@@ -5,6 +5,7 @@
 import { createHash, randomBytes, randomInt, randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { replay, type MatchState } from "../src/core/match";
+import { upgradeHits, upgradeSegment } from "../src/core/segments";
 import type { MatchConfig, MatchEvent } from "../src/core/types";
 import {
   HISTORY_LIMIT,
@@ -51,6 +52,13 @@ interface StoredMatch {
 }
 
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
+
+// Rows written by earlier versions use the old segment numbers.
+const storedStats = (json: string): ProfileStats => {
+  const stats = JSON.parse(json) as ProfileStats;
+  return { ...stats, hits: upgradeHits(stats.hits) };
+};
+const storedEvents = (json: string) => (JSON.parse(json) as MatchEvent[]).map(upgradeSegment);
 
 /** Only what addMatch and historyEntry read, so finished matches stay small in memory. */
 const slim = (state: MatchState): MatchState => ({ ...state, turns: state.turns.slice(-1), last: undefined });
@@ -255,7 +263,7 @@ export class Venue {
       let match = this.replays.get(row.id);
       if (!match) {
         const config = JSON.parse(row.config) as MatchConfig;
-        match = { config, endedAt: row.ended_at, state: slim(replay(config, JSON.parse(row.events) as MatchEvent[])) };
+        match = { config, endedAt: row.ended_at, state: slim(replay(config, storedEvents(row.events))) };
         this.replays.set(row.id, match);
       }
       return match;
@@ -271,7 +279,7 @@ export class Venue {
   players(since?: number): Profile[] {
     if (since === undefined && this.cached) return this.cached;
     const rows = this.db.prepare("SELECT * FROM players WHERE deleted = 0 ORDER BY created_at, id").all() as unknown as PlayerRow[];
-    const stats = new Map(rows.map((r) => [r.id, since === undefined ? (JSON.parse(r.baseline) as ProfileStats) : emptyStats()]));
+    const stats = new Map(rows.map((r) => [r.id, since === undefined ? storedStats(r.baseline) : emptyStats()]));
     const aliases = this.aliases();
     for (const { config, endedAt, state } of this.matches()) {
       if (since !== undefined && endedAt < since) continue;
@@ -344,7 +352,7 @@ export class Venue {
     const target = this.row(into);
     if (from === into || !source || !target || source.deleted || target.deleted) return false;
     this.transaction(() => {
-      const baseline = combine(JSON.parse(target.baseline) as ProfileStats, JSON.parse(source.baseline) as ProfileStats);
+      const baseline = combine(storedStats(target.baseline), storedStats(source.baseline));
       this.db.prepare("UPDATE players SET baseline = ? WHERE id = ?").run(JSON.stringify(baseline), into);
       this.db.prepare("UPDATE aliases SET id = ? WHERE id = ?").run(into, from);
       this.db.prepare("INSERT OR REPLACE INTO aliases VALUES (?, ?)").run(from, into);

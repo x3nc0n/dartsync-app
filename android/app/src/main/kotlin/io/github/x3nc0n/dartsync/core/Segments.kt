@@ -1,13 +1,15 @@
 package io.github.x3nc0n.dartsync.core
 
-/**
- * Segment IDs follow the Granboard layout: four per number (inner single, triple,
- * outer single, double), then bull, double bull, miss and the board button.
- */
-const val BULL = 80
-const val DBL_BULL = 81
-const val MISS = 82
-const val BUTTON = 84
+/* A segment ID is its ring's base plus its number, so D16 is 216. */
+private const val OUTER = 100
+private const val DOUBLE = 200
+private const val TRIPLE = 300
+private const val INNER = 400
+
+const val BULL = OUTER + 25
+const val DBL_BULL = DOUBLE + 25
+const val MISS = 900
+const val BUTTON = 901
 
 /** Match event recorded when the player changes without the board button. */
 const val NEXT = -1
@@ -23,26 +25,44 @@ data class Segment(
     val value: Int get() = num * mult
 }
 
-private val SEGMENTS: List<Segment> = List(83) { id ->
-    when {
-        id < 80 -> {
-            val num = id / 4 + 1
-            val mult = when (id % 4) { 1 -> 3; 3 -> 2; else -> 1 }
-            val prefix = when (mult) { 3 -> "T"; 2 -> "D"; else -> "" }
-            Segment(id, num, mult, "$prefix$num")
-        }
-        id == BULL -> Segment(id, 25, 1, "BULL")
-        id == DBL_BULL -> Segment(id, 25, 2, "D-BULL")
-        else -> Segment(MISS, 0, 0, "MISS")
-    }
-}
-
-fun segment(id: Int): Segment = SEGMENTS.getOrNull(id) ?: SEGMENTS[MISS]
-
-fun single(n: Int) = if (n == 25) BULL else (n - 1) * 4 + 2
-fun innerSingle(n: Int) = if (n == 25) BULL else (n - 1) * 4
-fun triple(n: Int) = if (n == 25) DBL_BULL else (n - 1) * 4 + 1
-fun double(n: Int) = if (n == 25) DBL_BULL else (n - 1) * 4 + 3
+fun single(n: Int) = OUTER + n
+fun innerSingle(n: Int) = if (n == 25) BULL else INNER + n
+fun triple(n: Int) = if (n == 25) DBL_BULL else TRIPLE + n
+fun double(n: Int) = DOUBLE + n
 
 /** Every segment belonging to a number, used for board highlighting. */
-fun allOf(n: Int): List<Int> = if (n == 25) listOf(BULL, DBL_BULL) else List(4) { (n - 1) * 4 + it }
+fun allOf(n: Int): List<Int> =
+    if (n == 25) listOf(BULL, DBL_BULL) else listOf(innerSingle(n), triple(n), single(n), double(n))
+
+private val NONE = Segment(MISS, 0, 0, "MISS")
+
+private val SEGMENTS: Map<Int, Segment> = (
+    (1..20).flatMap { n ->
+        listOf(
+            Segment(innerSingle(n), n, 1, "$n"),
+            Segment(single(n), n, 1, "$n"),
+            Segment(double(n), n, 2, "D$n"),
+            Segment(triple(n), n, 3, "T$n"),
+        )
+    } + Segment(BULL, 25, 1, "BULL") + Segment(DBL_BULL, 25, 2, "D-BULL") + NONE
+    ).associateBy { it.id }
+
+fun segment(id: Int): Segment = SEGMENTS[id] ?: NONE
+
+/** Data saved before the current numbering used 0-84. Other values are returned unchanged. */
+fun upgradeSegment(id: Int): Int = when (id) {
+    in 0 until 80 -> {
+        val num = id / 4 + 1
+        when (id % 4) {
+            0 -> innerSingle(num)
+            1 -> triple(num)
+            2 -> single(num)
+            else -> double(num)
+        }
+    }
+    80 -> BULL
+    81 -> DBL_BULL
+    82, 83 -> MISS
+    84 -> BUTTON
+    else -> id
+}

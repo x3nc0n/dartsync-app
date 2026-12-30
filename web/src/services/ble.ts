@@ -1,22 +1,25 @@
-import { BUTTON, MISS, type SegmentId } from "../core/segments";
+import { BULL, BUTTON, DBL_BULL, MISS, double, innerSingle, single, triple, type SegmentId } from "../core/segments";
 
 export const GRANBOARD_SERVICE = "442f1570-8a00-9a28-cbe1-e1d4212d53eb";
 
-/** ASCII notification sent for each segment, indexed by SegmentId. */
-const CODES: (string | null)[] = [
-  "2.3@", "2.4@", "2.5@", "2.6@", "9.1@", "9.0@", "9.2@", "8.2@", "7.1@", "7.0@", "7.2@", "8.4@",
-  "0.1@", "0.3@", "0.5@", "0.6@", "5.1@", "5.2@", "5.4@", "4.6@", "1.0@", "1.1@", "1.3@", "4.4@",
-  "11.1@", "11.2@", "11.4@", "8.6@", "6.2@", "6.4@", "6.5@", "6.6@", "9.3@", "9.4@", "9.5@", "9.6@",
-  "2.0@", "2.1@", "2.2@", "4.3@", "7.3@", "7.4@", "7.5@", "7.6@", "5.0@", "5.3@", "5.5@", "5.6@",
-  "0.0@", "0.2@", "0.4@", "4.5@", "10.3@", "10.4@", "10.5@", "10.6@", "3.0@", "3.1@", "3.2@", "4.2@",
-  "11.0@", "11.3@", "11.5@", "11.6@", "10.1@", "10.0@", "10.2@", "8.3@", "1.2@", "1.4@", "1.5@", "1.6@",
-  "6.1@", "6.0@", "6.3@", "8.5@", "3.3@", "3.4@", "3.5@", "3.6@",
-  "8.0@", "4.0@",
+/**
+ * The board's notification codes for numbers 1 to 20, each as
+ * outer single, double, triple and inner single. Every notification ends in "@".
+ */
+const NUMBER_CODES = [
+  "2.5 2.6 2.4 2.3", "9.2 8.2 9.0 9.1", "7.2 8.4 7.0 7.1", "0.5 0.6 0.3 0.1", "5.4 4.6 5.2 5.1",
+  "1.3 4.4 1.1 1.0", "11.4 8.6 11.2 11.1", "6.5 6.6 6.4 6.2", "9.5 9.6 9.4 9.3", "2.2 4.3 2.1 2.0",
+  "7.5 7.6 7.4 7.3", "5.5 5.6 5.3 5.0", "0.4 4.5 0.2 0.0", "10.5 10.6 10.4 10.3", "3.2 4.2 3.1 3.0",
+  "11.5 11.6 11.3 11.0", "10.2 8.3 10.0 10.1", "1.5 1.6 1.4 1.2", "6.3 8.5 6.0 6.1", "3.5 3.6 3.4 3.3",
 ];
-const BUTTON_CODE = "BTN@";
+const RINGS = [single, double, triple, innerSingle];
 
-const BY_CODE = new Map<string, SegmentId>(CODES.flatMap((code, id) => (code ? [[code, id] as const] : [])));
-BY_CODE.set(BUTTON_CODE, BUTTON);
+const BY_CODE = new Map<string, SegmentId>([
+  ...NUMBER_CODES.flatMap((codes, i) => codes.split(" ").map((code, ring) => [`${code}@`, RINGS[ring](i + 1)] as const)),
+  ["8.0@", BULL],
+  ["4.0@", DBL_BULL],
+  ["BTN@", BUTTON],
+]);
 
 /** Unrecognised notifications are treated as a miss, as the board reports them for the outer ring. */
 export const decodeHit = (bytes: Uint8Array): SegmentId => BY_CODE.get(String.fromCharCode(...bytes)) ?? MISS;
