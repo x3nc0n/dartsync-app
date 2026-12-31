@@ -15,7 +15,6 @@ import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
@@ -140,10 +139,13 @@ fun DartSyncApp(app: DartApp, onFullscreen: (Boolean) -> Unit) {
     }
 }
 
-/** Lay out side by side when wide, stacked when tall. */
+/** Lay out side by side when the window is wide, stacked when tall. */
 @Composable
 fun Adaptive(modifier: Modifier = Modifier, content: @Composable (wide: Boolean) -> Unit) {
-    BoxWithConstraints(modifier) { content(maxWidth > maxHeight) }
+    // Decided by the window, not the space left over: the keyboard shrinks that, and switching
+    // layouts while typing rebuilds the text field, which closes the keyboard.
+    val window = LocalWindowInfo.current.containerSize
+    Box(modifier) { content(window.width > window.height) }
 }
 
 @Composable
