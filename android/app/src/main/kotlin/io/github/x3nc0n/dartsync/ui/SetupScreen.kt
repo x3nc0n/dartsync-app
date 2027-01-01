@@ -121,6 +121,15 @@ fun SetupScreen(gameId: String) {
     val players: @Composable (Modifier) -> Unit = { modifier ->
         Panel(modifier) {
             Heading("Players")
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(if (teamMode) "Teams on" else "Play as teams", { teamMode = !teamMode }, kind = if (teamMode) ButtonKind.Primary else ButtonKind.Normal)
+                if (teamMode) {
+                    TextButton("+ Add team", { teamCount++ }, enabled = teamCount < selected.size && teamCount < game.max)
+                    if (teamCount > 2 && teamSizes.lastOrNull() == 0) {
+                        TextButton("Remove empty Team $teamCount", { teamCount-- })
+                    }
+                }
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (profile: Profile in profiles) {
                     val on = selected.any { it.id == profile.id }
@@ -161,15 +170,6 @@ fun SetupScreen(gameId: String) {
                                 Color(game.accent),
                             )
                         }
-                    }
-                }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(if (teamMode) "Teams on" else "Play as teams", { teamMode = !teamMode }, kind = if (teamMode) ButtonKind.Primary else ButtonKind.Normal)
-                if (teamMode) {
-                    TextButton("+ Add team", { teamCount++ }, enabled = teamCount < selected.size && teamCount < game.max)
-                    if (teamCount > 2 && teamSizes.lastOrNull() == 0) {
-                        TextButton("Remove empty Team $teamCount", { teamCount-- })
                     }
                 }
             }
