@@ -4,6 +4,8 @@ import io.github.x3nc0n.dartsync.core.MatchConfig
 import io.github.x3nc0n.dartsync.core.MatchState
 import io.github.x3nc0n.dartsync.core.Options
 import io.github.x3nc0n.dartsync.core.PlayerInfo
+import io.github.x3nc0n.dartsync.core.teamCount
+import io.github.x3nc0n.dartsync.core.teamForPlayer
 
 data class GameRecord(val games: Int = 0, val wins: Int = 0)
 
@@ -59,6 +61,7 @@ data class HistoryEntry(
     val players: List<PlayerInfo>,
     val winners: List<Int>,
     val results: List<String>,
+    val teams: List<Int>? = null,
 )
 
 data class Settings(
@@ -76,14 +79,21 @@ data class SavedMatch(val config: MatchConfig, val events: List<Int>)
 data class ServerLink(val url: String, val token: String, val board: String, val venue: String)
 
 /** The options and lineup last used for a game. */
-data class LastSetup(val options: Options, val players: List<PlayerInfo>)
+data class LastSetup(
+    val options: Options,
+    val players: List<PlayerInfo>,
+    val teamMode: Boolean = false,
+    val teamCount: Int = 2,
+    val teamByPlayerId: Map<String, Int> = emptyMap(),
+)
 
 /** Fold one finished match into a profile's lifetime stats. */
 fun addMatch(stats: ProfileStats, config: MatchConfig, match: MatchState, player: Int): ProfileStats {
     val t = match.tally[player]
     val winners = match.winners.orEmpty()
-    val contested = config.players.size > 1
-    val won = contested && winners.size == 1 && winners[0] == player
+    val team = teamForPlayer(config, player)
+    val contested = teamCount(config) > 1
+    val won = contested && winners.size == 1 && winners[0] == team
 
     val record = stats.byGame[config.gameId] ?: GameRecord()
     val hits = stats.hits.toMutableMap()
@@ -107,7 +117,7 @@ fun addMatch(stats: ProfileStats, config: MatchConfig, match: MatchState, player
     }
     if (config.gameId == "x01") {
         val final = match.turns.lastOrNull()
-        val finished = player in winners && match.game.standing(match.data, player, config.options) == 0.0
+        val finished = team in winners && match.game.standing(match.data, team, config.options) == 0.0
         s = s.copy(
             x01Score = s.x01Score + t.score,
             x01Darts = s.x01Darts + t.darts,

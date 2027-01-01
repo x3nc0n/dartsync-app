@@ -58,10 +58,10 @@ class Store(private val kv: KeyValue, private val now: () -> Long = System::curr
 
     fun clearCurrent() = kv.remove("current")
 
-    fun startMatch(gameId: String, options: Options, players: List<PlayerInfo>): SavedMatch {
+    fun startMatch(gameId: String, options: Options, players: List<PlayerInfo>, teams: List<Int>? = null): SavedMatch {
         // A finished match still on screen must not be lost when starting another.
         current()?.let { record(it.config, replay(it.config, it.events), it.events) }
-        val config = MatchConfig(gameId, options, players, Random.nextLong(0, 1L shl 32), now())
+        val config = MatchConfig(gameId, options, players, Random.nextLong(0, 1L shl 32), now(), teams)
         return SavedMatch(config, emptyList()).also(::saveCurrent)
     }
 
@@ -162,6 +162,7 @@ class Store(private val kv: KeyValue, private val now: () -> Long = System::curr
             players = config.players,
             winners = winners,
             results = config.players.indices.map { match.view(config, it).main },
+            teams = config.teams,
         )
         val saved = saveHistory(listOf(entry) + history)
         queue(

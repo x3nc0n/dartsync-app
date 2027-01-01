@@ -3,6 +3,8 @@ package io.github.x3nc0n.dartsync.data
 import io.github.x3nc0n.dartsync.core.MatchConfig
 import io.github.x3nc0n.dartsync.core.Options
 import io.github.x3nc0n.dartsync.core.PlayerInfo
+import io.github.x3nc0n.dartsync.core.teamCount
+import io.github.x3nc0n.dartsync.core.teamLayout
 import io.github.x3nc0n.dartsync.core.upgradeSegment
 import org.json.JSONArray
 import org.json.JSONObject
@@ -133,11 +135,15 @@ fun HistoryEntry.toJson(): JSONObject = JSONObject()
     .put("players", JSONArray(players.map { it.toJson() }))
     .put("winners", JSONArray(winners))
     .put("results", JSONArray(results))
+    .apply { teams?.let { put("teams", JSONArray(it)) } }
 
 fun historyFromJson(o: JSONObject): HistoryEntry {
     val players = o.getJSONArray("players").objects().map(::playerFromJson)
+    val teams = o.optJSONArray("teams")?.ints()
+    val config = MatchConfig("x01", emptyMap(), players, 0, 0, teams)
+    teamLayout(config)
     val winners = o.getJSONArray("winners").ints()
-    require(winners.all { it in players.indices })
+    require(winners.all { it in 0 until teamCount(config) })
     return HistoryEntry(
         id = o.getString("id"),
         gameId = o.getString("gameId"),
@@ -147,6 +153,7 @@ fun historyFromJson(o: JSONObject): HistoryEntry {
         players = players,
         winners = winners,
         results = o.optJSONArray("results")?.map { a, i -> a.getString(i) }.orEmpty(),
+        teams = teams,
     )
 }
 
@@ -175,6 +182,7 @@ fun SavedMatch.toJson(): JSONObject = JSONObject()
             .put("seed", config.seed)
             .put("startedAt", config.startedAt),
     )
+    .apply { config.teams?.let { getJSONObject("config").put("teams", JSONArray(it)) } }
     .put("events", JSONArray(events))
 
 fun savedMatchFromJson(o: JSONObject): SavedMatch {
@@ -185,16 +193,26 @@ fun savedMatchFromJson(o: JSONObject): SavedMatch {
         players = c.getJSONArray("players").objects().map(::playerFromJson),
         seed = c.getLong("seed"),
         startedAt = c.getLong("startedAt"),
+        teams = c.optJSONArray("teams")?.ints(),
     )
     require(config.players.isNotEmpty())
+    teamLayout(config)
     return SavedMatch(config, o.getJSONArray("events").ints().map(::upgradeSegment))
 }
 
 fun LastSetup.toJson(): JSONObject = JSONObject()
     .put("options", options.toJson())
     .put("players", JSONArray(players.map { it.toJson() }))
+    .put("teamMode", teamMode)
+    .put("teamCount", teamCount)
+    .put("teamByPlayerId", JSONObject().also { o -> teamByPlayerId.forEach { (id, team) -> o.put(id, team) } })
 
 fun lastSetupFromJson(o: JSONObject) = LastSetup(
     options = o.getJSONObject("options").toOptions(),
     players = o.getJSONArray("players").objects().map(::playerFromJson),
+    teamMode = o.optBoolean("teamMode", false),
+    teamCount = o.optInt("teamCount", 2).coerceAtLeast(2),
+    teamByPlayerId = o.optJSONObject("teamByPlayerId")?.let { teams ->
+        teams.keyList().associateWith { teams.getInt(it) }
+    }.orEmpty(),
 )

@@ -420,6 +420,25 @@ input[type="range"] {
   outline: 2px solid var(--gold);
 }
 
+.order select {
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0 0.55rem;
+  background: var(--ink);
+  color: var(--text);
+  font: inherit;
+}
+
+.team-toggle.on {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.team-help {
+  max-width: 48ch;
+}
+
 .pos {
   width: 1.5rem;
   text-align: center;

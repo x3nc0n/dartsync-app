@@ -7,7 +7,7 @@ A scoreboard and game console for [Granboard](https://gran-darts.com/) electroni
 | ![Game picker](fastlane/metadata/android/en-US/images/phoneScreenshots/1.png) | ![Cricket match](fastlane/metadata/android/en-US/images/phoneScreenshots/2.png) | ![01 match](fastlane/metadata/android/en-US/images/phoneScreenshots/3.png) |
 
 - **10 games:** 01, Cricket, Count Up, Gotcha, Killer, Shanghai, Baseball, Halve It, Round the Clock and Bob's 27.
-- **1 to 8 players:** saved profiles, guests and three computer opponents.
+- **1 to 8 players:** saved profiles, guests and three computer opponents. Team matches let you assign players to shared-progress teams before play.
 - **Tracking:** averages, marks per round, hit heatmaps, leaderboard, the last 300 games, backup and restore.
 - **Small:** everything is stored on the device. You can also score by tapping the on-screen board.
 - **Venues:** an optional self-hosted [server](web/server/README.md) shares players and stats between boards, with a management dashboard.

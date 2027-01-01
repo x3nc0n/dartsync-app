@@ -75,6 +75,9 @@ import io.github.x3nc0n.dartsync.core.int
 import io.github.x3nc0n.dartsync.core.replay
 import io.github.x3nc0n.dartsync.core.segment
 import io.github.x3nc0n.dartsync.core.str
+import io.github.x3nc0n.dartsync.core.teamCount
+import io.github.x3nc0n.dartsync.core.teamForPlayer
+import io.github.x3nc0n.dartsync.core.teamMembers
 import io.github.x3nc0n.dartsync.data.SavedMatch
 import io.github.x3nc0n.dartsync.sound.Effect
 import io.github.x3nc0n.dartsync.sound.Sounds
@@ -226,7 +229,10 @@ private fun Match(config: MatchConfig, initial: List<Int>, onRematch: (SavedMatc
         app.store.clearCurrent()
         if (rematch) {
             val order = config.players.drop(1) + config.players.first()
-            onRematch(app.store.startMatch(config.gameId, config.options, order))
+            val teams = config.teams?.let { assignments ->
+                order.map { player -> assignments[config.players.indexOfFirst { it.id == player.id }] }
+            }
+            onRematch(app.store.startMatch(config.gameId, config.options, order, teams))
         } else {
             app.sync.reportMatch(null)
             nav("home")
@@ -242,7 +248,7 @@ private fun Match(config: MatchConfig, initial: List<Int>, onRematch: (SavedMatc
     val playing = match.winners == null && !match.turnOver
     val hint = if (playing) game.hint(match.data, match.context(config)) else null
     val highlight = if (playing) remember(events) { game.highlight(match.data, match.context(config)) } else emptyList()
-    val limit = game.maxRounds(config.options, config.players.size)
+    val limit = game.maxRounds(config.options, teamCount(config))
 
     val boardSide: @Composable (Modifier) -> Unit = { modifier ->
         Box(modifier, contentAlignment = Alignment.Center) {
@@ -431,12 +437,12 @@ private fun rate(config: MatchConfig, match: MatchState, i: Int): String? {
 
 @Composable
 private fun ScoreCards(config: MatchConfig, match: MatchState, modifier: Modifier) {
-    val n = config.players.size
+    val n = teamCount(config)
     val columns = if (n == 1) 1 else 2
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         for (row in config.players.indices.chunked(columns)) {
             Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (i in row) ScoreCard(config, match, i, Modifier.weight(1f).fillMaxHeight())
+                for (team in row) ScoreCard(config, match, team, Modifier.weight(1f).fillMaxHeight())
                 if (row.size < columns) Spacer(Modifier.weight(1f))
             }
         }
@@ -444,11 +450,15 @@ private fun ScoreCards(config: MatchConfig, match: MatchState, modifier: Modifie
 }
 
 @Composable
-private fun ScoreCard(config: MatchConfig, match: MatchState, i: Int, modifier: Modifier) {
-    val p = config.players[i]
-    val view = match.view(config, i)
-    val active = i == match.player
-    val sub = listOfNotNull(view.sub?.takeIf { it.isNotEmpty() }, rate(config, match, i)).joinToString(" · ")
+private fun ScoreCard(config: MatchConfig, match: MatchState, team: Int, modifier: Modifier) {
+    val members = teamMembers(config, team)
+    val p = config.players[members.first()]
+    val view = match.view(config, members.first())
+    val active = teamForPlayer(config, match.player) == team
+    val sub = listOfNotNull(
+        view.sub?.takeIf { it.isNotEmpty() },
+        if (config.teams == null) members.mapNotNull { rate(config, match, it) }.joinToString(" · ").ifEmpty { null } else null,
+    ).joinToString(" · ")
     val content = if (active) Ink else TextColor
     BoxWithConstraints(
         modifier
@@ -462,7 +472,7 @@ private fun ScoreCard(config: MatchConfig, match: MatchState, i: Int, modifier: 
         val name: @Composable () -> Unit = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Avatar(p.avatar, p.color, 28.dp, background = if (active) Ink else null)
-                Label(p.name, size = 16.sp, weight = FontWeight.Bold, color = content, lines = 1)
+                Label(if (config.teams != null) "Team ${team + 1} · ${members.joinToString(", ") { config.players[it].name }}" else p.name, size = 16.sp, weight = FontWeight.Bold, color = content, lines = 2)
             }
         }
         val detail: @Composable () -> Unit = {
@@ -494,10 +504,11 @@ private fun ScoreCard(config: MatchConfig, match: MatchState, i: Int, modifier: 
 @Composable
 private fun MarksBoard(config: MatchConfig, match: MatchState, modifier: Modifier) {
     val targets = match.game.targets!!
-    val views = config.players.indices.map { match.view(config, it) }
+    val groups = List(teamCount(config)) { teamMembers(config, it) }
+    val views = groups.indices.map { team -> match.game.view(match.data, team, match.context(config)) }
     Column(modifier.clip(Corner).background(SurfaceColor)) {
         Row(Modifier.height(36.dp), verticalAlignment = Alignment.CenterVertically) {
-            Label("Player", Modifier.weight(2.6f).padding(start = 8.dp), size = 13.sp, color = Muted)
+            Label(if (config.teams != null) "Team" else "Player", Modifier.weight(2.6f).padding(start = 8.dp), size = 13.sp, color = Muted)
             targets.forEachIndexed { column, t ->
                 val dead = views.all { (it.marks?.get(column) ?: 0) >= 3 }
                 Text(
@@ -512,8 +523,9 @@ private fun MarksBoard(config: MatchConfig, match: MatchState, modifier: Modifie
             val scoring = !config.options.containsKey("mode") || config.options.str("mode") != "noscore"
             Label(if (scoring) "Pts" else "Marks", Modifier.weight(1.4f), size = 13.sp, align = TextAlign.Center)
         }
-        config.players.forEachIndexed { i, p ->
-            val active = i == match.player
+        groups.forEachIndexed { team, members ->
+            val p = config.players[members.first()]
+            val active = teamForPlayer(config, match.player) == team
             Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
             Row(
                 Modifier
@@ -524,14 +536,16 @@ private fun MarksBoard(config: MatchConfig, match: MatchState, modifier: Modifie
                 Row(Modifier.weight(2.6f).padding(start = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Avatar(p.avatar, p.color, 28.dp)
                     Column(Modifier.padding(start = 6.dp)) {
-                        Label(p.name, size = 14.sp, weight = FontWeight.Bold, lines = 1)
-                        rate(config, match, i)?.let { Label(it, size = 11.sp, color = if (active) TextColor else Muted, lines = 1) }
+                        Label(if (config.teams != null) "Team ${team + 1} · ${members.joinToString(", ") { config.players[it].name }}" else p.name, size = 14.sp, weight = FontWeight.Bold, lines = 1)
+                        if (config.teams == null) members.mapNotNull { rate(config, match, it) }.joinToString(" · ").takeIf { it.isNotEmpty() }?.let {
+                            Label(it, size = 11.sp, color = if (active) TextColor else Muted, lines = 1)
+                        }
                     }
                 }
                 targets.indices.forEach { column ->
-                    Mark(views[i].marks?.get(column) ?: 0, Modifier.weight(1f).fillMaxHeight())
+                    Mark(views[team].marks?.get(column) ?: 0, Modifier.weight(1f).fillMaxHeight())
                 }
-                Text(views[i].main, Modifier.weight(1.4f), style = display(28.sp), textAlign = TextAlign.Center, maxLines = 1)
+                Text(views[team].main, Modifier.weight(1.4f), style = display(28.sp), textAlign = TextAlign.Center, maxLines = 1)
             }
         }
     }
@@ -555,11 +569,11 @@ private fun Mark(n: Int, modifier: Modifier) {
 @Composable
 private fun Result(config: MatchConfig, match: MatchState, onUndo: () -> Unit, onRematch: () -> Unit, onDone: () -> Unit) {
     val winners = match.winners!!
-    val solo = config.players.size == 1
+    val solo = teamCount(config) == 1
     val title = when {
         solo -> "Finished!"
         winners.size > 1 -> "It's a draw"
-        else -> "${config.players[winners[0]].name} wins!"
+        else -> "${if (config.teams != null) "Team ${winners[0] + 1}" else config.players[winners[0]].name} wins!"
     }
     Box(
         Modifier
@@ -574,15 +588,15 @@ private fun Result(config: MatchConfig, match: MatchState, onUndo: () -> Unit, o
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                winners.forEach { Avatar(config.players[it].avatar, config.players[it].color, 96.dp) }
+                winners.flatMap { teamMembers(config, it) }.forEach { i -> Avatar(config.players[i].avatar, config.players[i].color, 96.dp) }
             }
             Text(title, style = display(52.sp), textAlign = TextAlign.Center)
             ResultRow("Player", "Result", "Darts", "Best turn", Muted)
             config.players.forEachIndexed { i, p: PlayerInfo ->
-                val name = listOfNotNull(p.name, rate(config, match, i)).joinToString("  ")
+                val name = listOfNotNull(p.name, if (config.teams != null) "Team ${teamForPlayer(config, i) + 1}" else null, rate(config, match, i)).joinToString("  ")
                 val t = match.tally[i]
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Line))
-                ResultRow(name, match.view(config, i).main, "${t.darts}", "${t.highTurn}", if (i in winners) Gold else TextColor)
+                ResultRow(name, match.view(config, i).main, "${t.darts}", "${t.highTurn}", if (teamForPlayer(config, i) in winners) Gold else TextColor)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                 TextButton("↶ Undo", onUndo, minHeight = 56.dp)
@@ -590,7 +604,7 @@ private fun Result(config: MatchConfig, match: MatchState, onUndo: () -> Unit, o
                 TextButton("Done", onDone, Modifier.width(140.dp), kind = ButtonKind.Primary, minHeight = 56.dp)
             }
         }
-        Confetti(winners.map { hex(config.players[it].color) } + Gold + TextColor, Modifier.fillMaxSize())
+        Confetti(winners.flatMap { teamMembers(config, it) }.map { hex(config.players[it].color) } + Gold + TextColor, Modifier.fillMaxSize())
     }
 }
 

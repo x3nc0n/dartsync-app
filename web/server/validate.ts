@@ -74,13 +74,26 @@ export function matchConfig(v: unknown): MatchConfig {
   const game = GAMES.find((g) => g.id === c.gameId) ?? fail("game");
   const players = array(c.players, "players", 8).map(playerInfo);
   if (!players.length) fail("players");
+  const teams = c.teams === undefined ? undefined : teamAssignments(c.teams, players.length);
   return {
     gameId: game.id,
     options: options(c.options),
     players,
+    teams,
     seed: number(c.seed, "seed"),
     startedAt: number(c.startedAt, "start time"),
   };
+}
+
+function teamAssignments(v: unknown, playerCount: number): number[] {
+  const teams = array(v, "teams", 8);
+  if (teams.length !== playerCount) fail("teams");
+  const assignments = teams.map((team) =>
+    typeof team === "number" && Number.isInteger(team) && team >= 0 ? team : fail("teams"),
+  );
+  const sizes = [...new Set(assignments)].map((team) => assignments.filter((id) => id === team).length);
+  if (sizes.length < 2 || !sizes.some((size) => size > 1)) fail("teams");
+  return assignments;
 }
 
 export function events(v: unknown): MatchEvent[] {
@@ -92,14 +105,20 @@ export function events(v: unknown): MatchEvent[] {
 
 export function historyEntry(v: unknown): HistoryEntry {
   const h = object(v, "history");
+  const players = array(h.players, "players", 8).map(playerInfo);
+  const teams = h.teams === undefined ? undefined : teamAssignments(h.teams, players.length);
+  const winners = array(h.winners, "winners", 8).map((w) => number(w, "winner"));
+  const teamCount = teams ? new Set(teams).size : players.length;
+  if (winners.some((winner) => !Number.isInteger(winner) || winner < 0 || winner >= teamCount)) fail("winner");
   return {
     id: text(h.id, "match id"),
     gameId: text(h.gameId, "game", 32),
     at: number(h.at, "time"),
     seconds: number(h.seconds, "duration"),
     options: options(h.options),
-    players: array(h.players, "players", 8).map(playerInfo),
-    winners: array(h.winners, "winners", 8).map((w) => number(w, "winner")),
+    players,
+    teams,
+    winners,
     results: array(h.results, "results", 8).map((r) => String(r).slice(0, 32)),
   };
 }

@@ -4,12 +4,12 @@ Categories:
   - Games
 License: MIT
 AuthorName: x3nc0n
-SourceCode: https://github.com/x3nc0n/granboard-app
+SourceCode: https://github.com/x3nc0n/dartsync-app
 
 AutoName: DartSync
 
 RepoType: git
-Repo: https://github.com/x3nc0n/granboard-app.git
+Repo: https://github.com/x3nc0n/dartsync-app.git
 
 Builds:
   - versionName: 1.0.0

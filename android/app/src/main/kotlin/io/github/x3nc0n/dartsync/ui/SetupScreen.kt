@@ -23,6 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +68,9 @@ fun SetupScreen(gameId: String) {
                 .take(game.max),
         )
     }
+    var teamMode by remember { mutableStateOf(last?.teamMode ?: false) }
+    var teamCount by remember { mutableIntStateOf(maxOf(2, last?.teamCount ?: 2, (last?.teamByPlayerId?.values?.maxOrNull() ?: 0) + 1)) }
+    var teamByPlayerId by remember { mutableStateOf(last?.teamByPlayerId.orEmpty()) }
     var name by rememberSaveable { mutableStateOf("") }
     var ordering by remember { mutableStateOf(false) }
     var rules by rememberSaveable { mutableStateOf(false) }
@@ -74,8 +78,10 @@ fun SetupScreen(gameId: String) {
 
     fun toggle(p: PlayerInfo) {
         selected = if (selected.any { it.id == p.id }) {
+            teamByPlayerId = teamByPlayerId - p.id
             selected.filter { it.id != p.id }
         } else if (selected.size < game.max) {
+            teamByPlayerId = teamByPlayerId + (p.id to 0)
             selected + p
         } else {
             selected
@@ -104,10 +110,13 @@ fun SetupScreen(gameId: String) {
         toggle(PlayerInfo("bot-$level-${System.currentTimeMillis()}", BOT_NAMES[level - 1], "#8d99ae", "🤖", level))
 
     fun start() {
-        app.store.saveSetup(gameId, LastSetup(options, selected))
-        app.store.startMatch(gameId, options, selected)
+        val assignments = if (teamMode) selected.map { teamByPlayerId[it.id] ?: 0 } else null
+        app.store.saveSetup(gameId, LastSetup(options, selected, teamMode, teamCount, teamByPlayerId.filterKeys { id -> selected.any { it.id == id } }))
+        app.store.startMatch(gameId, options, selected, assignments)
         nav("play")
     }
+    val teamSizes = List(teamCount) { team -> selected.count { (teamByPlayerId[it.id] ?: 0) == team } }
+    val teamsValid = !teamMode || (teamCount >= 2 && teamSizes.all { it > 0 } && teamSizes.any { it > 1 })
 
     val players: @Composable (Modifier) -> Unit = { modifier ->
         Panel(modifier) {
@@ -137,13 +146,35 @@ fun SetupScreen(gameId: String) {
             }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 selected.forEachIndexed { i, p ->
-                    PlayerRow(i + 1, p) {
-                        IconButton("↑", "Move ${p.name} up", {
-                            selected = selected.toMutableList().apply { add(i - 1, removeAt(i)) }
-                        }, enabled = i > 0)
-                        IconButton("✕", "Remove ${p.name}", { toggle(p) })
+                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        PlayerRow(i + 1, p) {
+                            IconButton("↑", "Move ${p.name} up", {
+                                selected = selected.toMutableList().apply { add(i - 1, removeAt(i)) }
+                            }, enabled = i > 0)
+                            IconButton("✕", "Remove ${p.name}", { toggle(p) })
+                        }
+                        if (teamMode) {
+                            Segmented(
+                                teamByPlayerId[p.id] ?: 0,
+                                (0 until teamCount).map { it to "Team ${it + 1}" },
+                                { team -> teamByPlayerId = teamByPlayerId + (p.id to team) },
+                                Color(game.accent),
+                            )
+                        }
                     }
                 }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(if (teamMode) "Teams on" else "Play as teams", { teamMode = !teamMode }, kind = if (teamMode) ButtonKind.Primary else ButtonKind.Normal)
+                if (teamMode) {
+                    TextButton("+ Add team", { teamCount++ }, enabled = teamCount < selected.size && teamCount < game.max)
+                    if (teamCount > 2 && teamSizes.lastOrNull() == 0) {
+                        TextButton("Remove empty Team $teamCount", { teamCount-- })
+                    }
+                }
+            }
+            if (teamMode && !teamsValid) {
+                Label("Assign every team at least one player, and put at least two players on one team.", color = Gold, weight = FontWeight.Normal)
             }
             if (selected.size > 1) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -178,11 +209,11 @@ fun SetupScreen(gameId: String) {
     val startButton: @Composable () -> Unit = {
         val needed = game.min - selected.size
         TextButton(
-            if (needed > 0) "Pick $needed more" else "Start game",
+            if (needed > 0) "Pick $needed more" else if (!teamsValid) "Set up teams to continue" else "Start game",
             ::start,
             Modifier.fillMaxWidth(),
             kind = ButtonKind.Primary,
-            enabled = needed <= 0,
+            enabled = needed <= 0 && teamsValid,
             minHeight = 64.dp,
             size = 20.sp,
         )

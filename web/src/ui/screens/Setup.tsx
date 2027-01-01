@@ -14,6 +14,9 @@ const lastKey = (gameId: string) => `dartsync.setup.${gameId}`;
 interface Last {
   options: Options;
   players: PlayerInfo[];
+  teamMode?: boolean;
+  teamCount?: number;
+  teamByPlayerId?: Record<string, number>;
 }
 
 function loadLast(gameId: string): Partial<Last> {
@@ -24,12 +27,12 @@ function loadLast(gameId: string): Partial<Last> {
   }
 }
 
-export function startMatch(gameId: string, options: Options, players: PlayerInfo[]) {
+export function startMatch(gameId: string, options: Options, players: PlayerInfo[], teams?: number[]) {
   // A finished match still on screen must not be lost when starting another.
   const previous = store.current();
   if (previous) store.record(previous.config, replay(previous.config, previous.events), previous.events);
   const seed = crypto.getRandomValues(new Uint32Array(1))[0];
-  store.saveCurrent({ config: { gameId, options, players, seed, startedAt: Date.now() }, events: [] });
+  store.saveCurrent({ config: { gameId, options, players, teams, seed, startedAt: Date.now() }, events: [] });
   go("/play");
 }
 
@@ -37,9 +40,10 @@ export function Setup({ gameId }: { gameId: string }) {
   const game = getGame(gameId);
   const refresh = useRefresh();
   const profiles = store.profiles();
-  const [options, setOptions] = useState<Options>(() => ({ ...defaultOptions(game), ...loadLast(gameId).options }));
+  const previous = loadLast(gameId);
+  const [options, setOptions] = useState<Options>(() => ({ ...defaultOptions(game), ...previous.options }));
   const [selected, setSelected] = useState<PlayerInfo[]>(() =>
-    (loadLast(gameId).players ?? [])
+    (previous.players ?? [])
       .flatMap((p) => {
         const profile = profiles.find((x) => x.id === p.id);
         if (profile) return [{ id: profile.id, name: profile.name, color: profile.color, avatar: profile.avatar }];
@@ -47,12 +51,26 @@ export function Setup({ gameId }: { gameId: string }) {
       })
       .slice(0, game.max),
   );
+  const [teamMode, setTeamMode] = useState(previous.teamMode ?? false);
+  const [teamCount, setTeamCount] = useState(Math.max(2, previous.teamCount ?? 2));
+  const [teamByPlayerId, setTeamByPlayerId] = useState<Record<string, number>>(() => previous.teamByPlayerId ?? {});
   const [name, setName] = useState("");
   const [ordering, setOrdering] = useState(false);
   const full = selected.length >= game.max;
 
-  const toggle = (p: PlayerInfo) =>
-    setSelected((list) => (list.some((x) => x.id === p.id) ? list.filter((x) => x.id !== p.id) : list.length < game.max ? [...list, p] : list));
+  const toggle = (p: PlayerInfo) => {
+    if (selected.some((x) => x.id === p.id)) {
+      setSelected(selected.filter((x) => x.id !== p.id));
+      setTeamByPlayerId((map) => {
+        const next = { ...map };
+        delete next[p.id];
+        return next;
+      });
+    } else if (selected.length < game.max) {
+      setSelected([...selected, p]);
+      setTeamByPlayerId((teams) => ({ ...teams, [p.id]: 0 }));
+    }
+  };
 
   const create = (e: Event) => {
     e.preventDefault();
@@ -83,9 +101,13 @@ export function Setup({ gameId }: { gameId: string }) {
   const shuffle = () => setSelected((list) => [...list].map((p) => [Math.random(), p] as const).sort((a, b) => a[0] - b[0]).map(([, p]) => p));
 
   const start = () => {
-    localStorage.setItem(lastKey(gameId), JSON.stringify({ options, players: selected }));
-    startMatch(gameId, options, selected);
+    const teams = teamMode ? selected.map((p) => teamByPlayerId[p.id] ?? 0) : undefined;
+    localStorage.setItem(lastKey(gameId), JSON.stringify({ options, players: selected, teamMode, teamCount, teamByPlayerId }));
+    startMatch(gameId, options, selected, teams);
   };
+  const teamSizes = Array.from({ length: teamCount }, (_, team) => selected.filter((p) => (teamByPlayerId[p.id] ?? 0) === team).length);
+  const teamsValid = !teamMode || (teamCount >= 2 && teamSizes.every((size) => size > 0) && teamSizes.some((size) => size > 1));
+  const assignTeam = (id: string, team: number) => setTeamByPlayerId((map) => ({ ...map, [id]: team }));
 
   return (
     <div class="screen" style={{ "--c": game.accent }}>
@@ -131,6 +153,13 @@ export function Setup({ gameId }: { gameId: string }) {
                 <span class="pos">{i + 1}</span>
                 <Avatar player={p} size="sm" />
                 <span class="grow">{p.name}</span>
+                {teamMode && (
+                  <select aria-label={`${p.name} team`} value={teamByPlayerId[p.id] ?? 0} onChange={(e) => assignTeam(p.id, Number(e.currentTarget.value))}>
+                    {Array.from({ length: teamCount }, (_, team) => (
+                      <option key={team} value={team}>Team {team + 1}</option>
+                    ))}
+                  </select>
+                )}
                 <button class="icon small" aria-label={`Move ${p.name} up`} disabled={i === 0} onClick={() => move(i)}>
                   ↑
                 </button>
@@ -140,6 +169,26 @@ export function Setup({ gameId }: { gameId: string }) {
               </li>
             ))}
           </ol>
+          <div class="row">
+              <button class={`team-toggle ${teamMode ? "on" : ""}`} onClick={() => setTeamMode((enabled) => !enabled)}>
+                {teamMode ? "Teams on" : "Play as teams"}
+              </button>
+              {teamMode && (
+                <>
+                  <button disabled={teamCount >= selected.length || teamCount >= game.max} onClick={() => setTeamCount((count) => count + 1)}>
+                    + Add team
+                  </button>
+                  {teamCount > 2 && teamSizes[teamCount - 1] === 0 && (
+                    <button onClick={() => setTeamCount((count) => count - 1)}>Remove empty Team {teamCount}</button>
+                  )}
+                </>
+              )}
+          </div>
+          {teamMode && !teamsValid && (
+              <p class="team-help" role="status">
+                Assign every team at least one player, and put at least two players on one team.
+              </p>
+          )}
           {selected.length > 1 && (
             <div class="row">
               <button onClick={shuffle}>🔀 Shuffle</button>
@@ -163,8 +212,8 @@ export function Setup({ gameId }: { gameId: string }) {
               ))}
             </ul>
           </details>
-          <button class="primary big" disabled={selected.length < game.min} onClick={start}>
-            {selected.length < game.min ? `Pick ${game.min - selected.length} more` : "Start game"}
+          <button class="primary big" disabled={selected.length < game.min || !teamsValid} onClick={start}>
+            {selected.length < game.min ? `Pick ${game.min - selected.length} more` : !teamsValid ? "Set up teams to continue" : "Start game"}
           </button>
         </section>
       </main>
