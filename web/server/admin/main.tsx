@@ -1,7 +1,7 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 import { getGame } from "../../src/core/games";
-import { context, replay } from "../../src/core/match";
+import { context, replay, teamForPlayer } from "../../src/core/match";
 import { segment } from "../../src/core/segments";
 import { average, mpr, ppg, winRate, type HistoryEntry, type Profile, type ProfileStats } from "../../src/services/store";
 import { Board as Dartboard } from "../../src/ui/Board";
@@ -98,10 +98,10 @@ function LiveMatch({ board }: { board: Board }) {
       </p>
       <ol class="live-players">
         {config.players.map((p, i) => (
-          <li key={p.id} class={match.winners?.includes(i) ? "won" : i === match.player && !match.winners ? "active" : ""} style={{ "--p": p.color }}>
+          <li key={p.id} class={match.winners?.includes(teamForPlayer(config, i)) ? "won" : i === match.player && !match.winners ? "active" : ""} style={{ "--p": p.color }}>
             <Avatar player={p} size="sm" />
-            <span class="grow">{p.name}</span>
-            <strong class="score">{game.view(match.data, i, ctx).main}</strong>
+            <span class="grow">{p.name}{config.teams ? ` · Team ${teamForPlayer(config, i) + 1}` : ""}</span>
+            <strong class="score">{game.view(match.data, teamForPlayer(config, i), ctx).main}</strong>
           </li>
         ))}
       </ol>
@@ -445,7 +445,7 @@ function Data() {
             <li key={h.id}>
               <span class="grow">
                 <strong>{getGame(h.gameId).name}</strong>
-                {h.players.map((p, i) => `${h.winners.includes(i) && h.players.length > 1 ? "🏆 " : ""}${p.name} ${h.results[i]}`).join(" · ")}
+                {h.players.map((p, i) => `${h.winners.includes(teamForPlayer(h, i)) && teamForPlayer(h, i) >= 0 && h.players.length > 1 ? "🏆 " : ""}${p.name}${h.teams ? ` (Team ${teamForPlayer(h, i) + 1})` : ""} ${h.results[i]}`).join(" · ")}
               </span>
               <small>{when(h.at)}</small>
             </li>

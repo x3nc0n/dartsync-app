@@ -1,5 +1,6 @@
 import { useState } from "preact/hooks";
 import { getGame } from "../../core/games";
+import { teamForPlayer } from "../../core/match";
 import { average, mpr, winRate, type HistoryEntry, type Profile } from "../../services/store";
 import { Avatar, Segmented, TopBar, go, store } from "../common";
 
@@ -23,6 +24,10 @@ const when = (at: number) => new Date(at).toLocaleString(undefined, { month: "sh
 
 function describe(h: HistoryEntry) {
   if (h.players.length === 1) return `${h.players[0].name} · ${h.results[0]}`;
+  if (h.teams) {
+    const winners = h.winners.map((team) => `Team ${team + 1} (${h.players.filter((_, i) => teamForPlayer(h, i) === team).map((p) => p.name).join(", ")})`);
+    return h.winners.length > 1 ? `Draw between ${winners.join(" and ")}` : `${winners[0]} wins`;
+  }
   if (h.winners.length > 1) return `Draw between ${h.winners.map((i) => h.players[i].name).join(" and ")}`;
   const winner = h.players[h.winners[0]];
   return `${winner.name} beat ${h.players.filter((p) => p !== winner).map((p) => p.name).join(", ")}`;

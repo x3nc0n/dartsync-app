@@ -33,7 +33,7 @@ export interface MatchState {
   /** The turn in progress, or the finished one still waiting for NEXT. */
   turn: Turn;
   turnOver: boolean;
-  /** Indexes of the winners once finished; more than one is a draw. */
+  /** Indexes of winning players, or teams when team mode is enabled. */
   winners: number[] | null;
   tally: Tally[];
   /** Completed turns, oldest first. */
@@ -45,18 +45,53 @@ export interface MatchState {
 
 const emptyTally = (): Tally => ({ darts: 0, turns: 0, score: 0, marks: 0, highTurn: 0, ton: 0, ton40: 0, ton80: 0, busts: 0, hits: {} });
 
+function teamLabels(config: Pick<MatchConfig, "players" | "teams">): number[] {
+  const assignments = config.teams;
+  if (!assignments) return config.players.map((_, i) => i);
+  if (assignments.length !== config.players.length || assignments.some((team) => !Number.isInteger(team) || team < 0)) {
+    throw new Error("Invalid team assignment");
+  }
+  const labels = [...new Set(assignments)].sort((a, b) => a - b);
+  if (labels.length < 2 || !labels.some((team) => assignments.filter((id) => id === team).length > 1)) {
+    throw new Error("Teams need at least two groups and one team with multiple players");
+  }
+  return labels;
+}
+
+export function teamCount(config: Pick<MatchConfig, "players" | "teams">): number {
+  return teamLabels(config).length;
+}
+
+export function teamForPlayer(config: Pick<MatchConfig, "players" | "teams">, player: number): number {
+  return config.teams ? teamLabels(config).indexOf(config.teams[player]) : player;
+}
+
+export function teamMembers(config: Pick<MatchConfig, "players" | "teams">, team: number): number[] {
+  return config.players.flatMap((_, player) => (teamForPlayer(config, player) === team ? [player] : []));
+}
+
+function gameConfig(config: MatchConfig): MatchConfig {
+  if (!config.teams) return config;
+  const members = Array.from({ length: teamCount(config) }, (_, team) => teamMembers(config, team));
+  return { ...config, players: members.map((team) => config.players[team[0]]), teams: undefined };
+}
+
 export function context(config: MatchConfig, s: MatchState): Context {
-  return { config, player: s.player, round: s.round, dart: s.turn.darts.length };
+  return { config: gameConfig(config), player: teamForPlayer(config, s.player), round: s.round, dart: s.turn.darts.length };
 }
 
 /** Rebuild the whole match from its events, which makes undo simply "drop the last event". */
 export function replay(config: MatchConfig, events: readonly MatchEvent[]): MatchState {
   const game = getGame(config.gameId);
-  const count = config.players.length;
+  const layout = config.teams
+    ? Array.from({ length: teamCount(config) }, (_, team) => teamMembers(config, team))
+    : config.players.map((_, player) => [player]);
+  const count = layout.length;
   const limit = game.maxRounds(config.options, count);
   const newTurn = (player: number, round: number): Turn => ({ player, round, darts: [], score: 0, marks: 0, bust: false });
+  const gameConf = gameConfig(config);
   const s: MatchState = {
-    data: game.init(config),
+    data: game.init(gameConf),
     player: 0,
     round: 1,
     turn: newTurn(0, 1),
@@ -66,20 +101,22 @@ export function replay(config: MatchConfig, events: readonly MatchEvent[]): Matc
     turns: [],
   };
   let turnStart = structuredClone(s.data);
+  const memberCursors = layout.map(() => 0);
 
   const isOut = (i: number) => game.isOut?.(s.data, i) ?? false;
 
-  /** The next player still in the game, and whether that starts a new round. */
+  /** The next team still in the game, and whether that starts a new round. */
   const following = (): [number, boolean] => {
     for (let step = 1; step <= count; step++) {
-      const i = (s.player + step) % count;
-      if (!isOut(i)) return [i, s.player + step >= count];
+      const current = teamForPlayer(config, s.player);
+      const i = (current + step) % count;
+      if (!isOut(i)) return [i, current + step >= count];
     }
-    return [s.player, true];
+    return [teamForPlayer(config, s.player), true];
   };
 
   const finishByStanding = () => {
-    const values = config.players.map((_, i) => (isOut(i) ? -Infinity : game.standing(s.data, i, config.options)));
+    const values = layout.map((_, i) => (isOut(i) ? -Infinity : game.standing(s.data, i, config.options)));
     const best = Math.max(...values);
     s.winners = values.flatMap((v, i) => (v === best ? [i] : []));
   };
@@ -112,10 +149,12 @@ export function replay(config: MatchConfig, events: readonly MatchEvent[]): Matc
   const advance = () => {
     if (!s.turnOver) completeTurn();
     if (s.winners) return;
-    const [next, wraps] = following();
-    s.player = next;
+    const currentTeam = teamForPlayer(config, s.player);
+    memberCursors[currentTeam] = (memberCursors[currentTeam] + 1) % layout[currentTeam].length;
+    const [nextTeam, wraps] = following();
+    s.player = layout[nextTeam][memberCursors[nextTeam]];
     if (wraps) s.round++;
-    s.turn = newTurn(next, s.round);
+    s.turn = newTurn(s.player, s.round);
     s.turnOver = false;
     s.last = undefined;
     s.turnNote = undefined;

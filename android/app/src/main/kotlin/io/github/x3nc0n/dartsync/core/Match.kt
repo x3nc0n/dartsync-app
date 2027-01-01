@@ -33,7 +33,7 @@ class MatchState(
     var player = 0
     var round = 1
     var turnOver = false
-    /** Indexes of the winners once finished; more than one is a draw. */
+    /** Indexes of winning players, or teams when team mode is enabled. */
     var winners: List<Int>? = null
     /** Completed turns, oldest first. */
     val turns = mutableListOf<Turn>()
@@ -41,28 +41,61 @@ class MatchState(
     /** Announcement produced when a turn ends, such as a halving. */
     var turnNote: String? = null
 
-    fun context(config: MatchConfig) = Context(config, player, round, turn.darts.size)
+    fun context(config: MatchConfig): Context {
+        val layout = teamLayout(config)
+        return Context(layout.gameConfig, layout.playerToTeam[player], round, turn.darts.size)
+    }
 
-    fun view(config: MatchConfig, index: Int) = game.view(data, index, context(config))
+    fun view(config: MatchConfig, index: Int) = game.view(data, teamForPlayer(config, index), context(config))
 }
+
+data class TeamLayout(val playerToTeam: List<Int>, val members: List<List<Int>>, val gameConfig: MatchConfig)
+
+fun teamLayout(config: MatchConfig): TeamLayout {
+    val assignments = config.teams ?: config.players.indices.toList()
+    require(assignments.size == config.players.size)
+    val labels = assignments.distinct().sorted()
+    val members = labels.map { label -> assignments.indices.filter { assignments[it] == label } }
+    if (config.teams != null) {
+        require(assignments.all { it >= 0 })
+        require(members.size >= 2 && members.any { it.size > 1 })
+    }
+    val playerToTeam = assignments.map { labels.indexOf(it) }
+    val gameConfig = if (config.teams == null) config else config.copy(players = members.map { config.players[it.first()] }, teams = null)
+    return TeamLayout(playerToTeam, members, gameConfig)
+}
+
+fun teamIndex(teams: List<Int>?, playerCount: Int, player: Int): Int {
+    if (teams == null) return player
+    return teams.distinct().sorted().indexOf(teams[player])
+}
+
+fun teamCount(config: MatchConfig) = teamLayout(config).members.size
+
+fun teamForPlayer(config: MatchConfig, player: Int) = teamIndex(config.teams, config.players.size, player)
+
+fun teamMembers(config: MatchConfig, team: Int) = teamLayout(config).members[team]
 
 /** Rebuild the whole match from its events, which makes undo simply "drop the last event". */
 fun replay(config: MatchConfig, events: List<Int>): MatchState {
     val game = getGame(config.gameId)
-    val count = config.players.size
+    val layout = teamLayout(config)
+    val count = layout.members.size
     val limit = game.maxRounds(config.options, count)
-    val s = MatchState(game, game.init(config), Turn(0, 1), List(count) { Tally() })
+    val s = MatchState(game, game.init(layout.gameConfig), Turn(0, 1), List(config.players.size) { Tally() })
     var turnStart = s.data.copy()
+    val memberCursors = IntArray(count)
 
     fun isOut(i: Int) = game.isOut(s.data, i)
 
-    /** The next player still in the game, and whether that starts a new round. */
+    /** The next team still in the game, and whether that starts a new round. */
     fun following(): Pair<Int, Boolean> {
         for (step in 1..count) {
-            val i = (s.player + step) % count
-            if (!isOut(i)) return i to (s.player + step >= count)
+            val current = layout.playerToTeam[s.player]
+            val i = (current + step) % count
+            if (!isOut(i)) return i to (current + step >= count)
         }
-        return s.player to true
+        return layout.playerToTeam[s.player] to true
     }
 
     fun finishByStanding() {
@@ -99,10 +132,12 @@ fun replay(config: MatchConfig, events: List<Int>): MatchState {
     fun advance() {
         if (!s.turnOver) completeTurn()
         if (s.winners != null) return
-        val (next, wraps) = following()
-        s.player = next
+        val currentTeam = layout.playerToTeam[s.player]
+        memberCursors[currentTeam] = (memberCursors[currentTeam] + 1) % layout.members[currentTeam].size
+        val (nextTeam, wraps) = following()
+        s.player = layout.members[nextTeam][memberCursors[nextTeam]]
         if (wraps) s.round++
-        s.turn = Turn(next, s.round)
+        s.turn = Turn(s.player, s.round)
         s.turnOver = false
         s.last = null
         s.turnNote = null

@@ -1,5 +1,5 @@
 import { getGame } from "../core/games";
-import { context, type MatchState } from "../core/match";
+import { context, teamCount, teamForPlayer, type MatchState } from "../core/match";
 import { upgradeHits, upgradeSegment } from "../core/segments";
 import type { MatchConfig, MatchEvent, Options, PlayerInfo } from "../core/types";
 
@@ -46,6 +46,7 @@ export interface HistoryEntry {
   seconds: number;
   options: Options;
   players: Pick<PlayerInfo, "id" | "name" | "color" | "avatar" | "bot">[];
+  teams?: number[];
   winners: number[];
   results: string[];
 }
@@ -111,8 +112,9 @@ export const winRate = (s: ProfileStats) => (s.contested ? s.wins / s.contested 
 export function addMatch(stats: ProfileStats, config: MatchConfig, match: MatchState, player: number): ProfileStats {
   const s = structuredClone(stats);
   const t = match.tally[player];
-  const contested = config.players.length > 1;
-  const won = contested && (match.winners?.includes(player) ?? false) && match.winners!.length === 1;
+  const team = teamForPlayer(config, player);
+  const contested = teamCount(config) > 1;
+  const won = contested && (match.winners?.includes(team) ?? false) && match.winners!.length === 1;
 
   s.games++;
   s.darts += t.darts;
@@ -139,7 +141,7 @@ export function addMatch(stats: ProfileStats, config: MatchConfig, match: MatchS
     s.ton40 += t.ton40;
     s.ton80 += t.ton80;
     const final = match.turns.at(-1);
-    const finished = match.winners?.includes(player) && getGame("x01").standing(match.data, player, config.options) === 0;
+    const finished = match.winners?.includes(team) && getGame("x01").standing(match.data, team, config.options) === 0;
     if (finished && final?.player === player) s.bestCheckout = Math.max(s.bestCheckout, final.score);
   }
   if (config.gameId === "cricket") {
@@ -164,8 +166,9 @@ export function historyEntry(config: MatchConfig, match: MatchState, endedAt: nu
     seconds: Math.max(0, Math.round((endedAt - config.startedAt) / 1000)),
     options: config.options,
     players: config.players,
+    teams: config.teams,
     winners: match.winners!,
-    results: config.players.map((_, i) => game.view(match.data, i, context(config, match)).main),
+    results: config.players.map((_, i) => game.view(match.data, teamForPlayer(config, i), context(config, match)).main),
   };
 }
 

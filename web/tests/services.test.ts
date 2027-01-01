@@ -38,6 +38,24 @@ describe("Store", () => {
     expect(store.profiles()[0].stats).toMatchObject({ games: 1, wins: 1, x01Darts: 6, x01Score: 301, bestCheckout: 121, ton80: 1 });
   });
 
+  it("records shared team winners for every teammate and syncs team assignments", () => {
+    const store = new Store(memory());
+    const profiles = ["Ann", "Bo", "Cal"].map((name) => store.addProfile(name, "#fff", "🎯"));
+    const c = config("x01", { start: 40 }, 3);
+    c.players = profiles.map(({ id, name, color, avatar }) => ({ id, name, color, avatar }));
+    c.teams = [0, 1, 0];
+    const events = [double(20)];
+    const match = replay(c, events);
+
+    expect(match.winners).toEqual([0]);
+    expect(store.record(c, match, events)).toBe(true);
+    expect(store.profiles().map((p) => p.stats.wins)).toEqual([1, 0, 1]);
+    expect(store.history()[0]).toMatchObject({ teams: [0, 1, 0], winners: [0] });
+    expect(valid.matchConfig(c).teams).toEqual([0, 1, 0]);
+    expect(valid.historyEntry(store.history()[0]).teams).toEqual([0, 1, 0]);
+    expect(() => valid.matchConfig({ ...c, teams: [0, 0, 0] })).toThrow("Invalid teams");
+  });
+
   it("round-trips a backup and rejects other files", () => {
     const store = new Store(memory());
     const { c, match, events } = finished(store);

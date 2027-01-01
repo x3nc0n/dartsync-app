@@ -23,6 +23,8 @@ import io.github.x3nc0n.dartsync.core.replay
 import io.github.x3nc0n.dartsync.core.segment
 import io.github.x3nc0n.dartsync.core.segmentAt
 import io.github.x3nc0n.dartsync.core.single
+import io.github.x3nc0n.dartsync.core.teamCount
+import io.github.x3nc0n.dartsync.core.teamForPlayer
 import io.github.x3nc0n.dartsync.core.triple
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -85,6 +87,21 @@ class GamesTest {
         val short = config("x01", mapOf("start" to 501, "rounds" to 10))
         val events = List(20) { listOf(single(1), NEXT) }.flatten()
         assertEquals(listOf(0, 1), replay(short, events).winners)
+    }
+
+    @Test
+    fun teamsShareGameStateAndRotateTheirThrowers() {
+        val teams = config("x01", mapOf("start" to 301), 3).copy(teams = listOf(0, 1, 0))
+        val events = listOf(T20, NEXT, MISS, NEXT)
+        val state = replay(teams, events)
+        assertEquals(2, teamCount(teams))
+        assertEquals(listOf(2, 2), listOf(state.player, state.round))
+        assertEquals(listOf(1, 1, 0), state.tally.map { it.darts })
+        assertEquals("241", state.view(teams, 2).main)
+        assertEquals("240", replay(teams, events + single(1)).view(teams, 0).main)
+        assertEquals(0, teamForPlayer(teams, 2))
+        val finish = teams.copy(options = getGame("x01").defaultOptions() + mapOf("start" to 40))
+        assertEquals(listOf(0), replay(finish, listOf(double(20))).winners)
     }
 
     @Test
@@ -153,6 +170,25 @@ class GamesTest {
                 state = replay(c, events)
             }
             assertNotNull(game.id, state.winners)
+        }
+    }
+
+    @Test
+    fun everyGameSupportsSharedTeamProgress() {
+        var seed = 7L
+        val random = {
+            seed = seed * 48271 % 2147483647
+            seed / 2147483647.0
+        }
+        for (game in GAMES) {
+            val c = config(game.id, players = 3).copy(teams = listOf(0, 1, 0))
+            val events = mutableListOf<Int>()
+            var state = replay(c, events)
+            while (state.winners == null && events.size < 5000) {
+                events += if (state.turnOver) NEXT else botThrow(game.aim(state.data, state.context(c)), 3, random)
+                state = replay(c, events)
+            }
+            assertNotNull("${game.id} in team mode", state.winners)
         }
     }
 

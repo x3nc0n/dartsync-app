@@ -11,6 +11,7 @@ import io.github.x3nc0n.dartsync.core.replay
 import io.github.x3nc0n.dartsync.core.triple
 import io.github.x3nc0n.dartsync.data.BackupException
 import io.github.x3nc0n.dartsync.data.KeyValue
+import io.github.x3nc0n.dartsync.data.LastSetup
 import io.github.x3nc0n.dartsync.data.Reply
 import io.github.x3nc0n.dartsync.data.SavedMatch
 import io.github.x3nc0n.dartsync.data.ServerLink
@@ -62,6 +63,26 @@ class ServicesTest {
         assertEquals(1, store.history().size)
         val s = store.profiles()[0].stats
         assertEquals(listOf(1, 1, 6, 301, 121, 1), listOf(s.games, s.wins, s.x01Darts, s.x01Score, s.bestCheckout, s.ton80))
+    }
+
+    @Test
+    fun recordsSharedTeamWinnersAndRemembersTeamAssignments() {
+        val store = Store(Memory())
+        val players = listOf("Ann", "Bo", "Cal").map { store.addProfile(it, "#fff", "🎯").toPlayer() }
+        val c = config("x01", mapOf("start" to 40), 3).copy(players = players, teams = listOf(0, 1, 0))
+        val events = listOf(double(20))
+        val match = replay(c, events)
+
+        assertEquals(listOf(0), match.winners)
+        assertTrue(store.record(c, match, events))
+        assertEquals(listOf(1, 0, 1), store.profiles().map { it.stats.wins })
+        assertEquals(listOf(0, 1, 0), store.history().first().teams)
+        val setup = LastSetup(c.options, players, true, 2, players.mapIndexed { i, p -> p.id to listOf(0, 1, 0)[i] }.toMap())
+        store.saveSetup("x01", setup)
+        assertEquals(setup, store.lastSetup("x01"))
+        val copy = Store(Memory())
+        copy.restore(store.backup())
+        assertEquals(store.history(), copy.history())
     }
 
     @Test
@@ -157,7 +178,7 @@ class ServicesTest {
     @Test
     fun resumesASavedMatch() {
         val store = Store(Memory())
-        val saved = SavedMatch(config("cricket"), listOf(triple(20), NEXT))
+        val saved = SavedMatch(config("cricket", players = 3).copy(teams = listOf(0, 1, 0)), listOf(triple(20), NEXT))
         store.saveCurrent(saved)
         assertEquals(saved, store.current())
     }

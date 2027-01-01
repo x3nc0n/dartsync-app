@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 import { getGame } from "../../core/games";
 import { botThrow } from "../../core/geometry";
-import { context, replay, type MatchState } from "../../core/match";
+import { context, replay, teamCount, teamForPlayer, teamMembers, type MatchState } from "../../core/match";
 import { BUTTON, DBL_BULL, BULL, MISS, segment, type SegmentId } from "../../core/segments";
 import { NEXT, type GameDef, type MatchConfig, type MatchEvent } from "../../core/types";
 import { board } from "../../services/ble";
@@ -162,7 +162,11 @@ function Match({ config, initial }: { config: MatchConfig; initial: MatchEvent[]
   const leave = (rematch: boolean) => {
     store.record(config, match, events);
     store.clearCurrent();
-    if (rematch) startMatch(config.gameId, config.options, [...config.players.slice(1), config.players[0]]);
+    if (rematch) {
+      const players = [...config.players.slice(1), config.players[0]];
+      const teams = config.teams?.map((_, i) => config.teams![config.players.findIndex((p) => p.id === players[i].id)]);
+      startMatch(config.gameId, config.options, players, teams);
+    }
     else {
       sync.report({ match: null });
       go("/");
@@ -186,7 +190,7 @@ function Match({ config, initial }: { config: MatchConfig; initial: MatchEvent[]
   const ctx = context(config, match);
   const hint = match.winners || match.turnOver ? undefined : game.hint?.(match.data, ctx);
   const highlight = match.winners || match.turnOver ? [] : (game.highlight?.(match.data, ctx) ?? []);
-  const limit = game.maxRounds(config.options, config.players.length);
+  const limit = game.maxRounds(config.options, teamCount(config));
 
   return (
     <div class="play" style={{ "--c": game.accent, "--p": player.color }}>
@@ -294,17 +298,19 @@ const rate = (config: MatchConfig, match: MatchState, i: number) => {
 
 function ScoreCards({ game, config, match }: BoardProps) {
   const ctx = context(config, match);
+  const groups = Array.from({ length: teamCount(config) }, (_, team) => teamMembers(config, team));
   return (
-    <ol class={`cards n${Math.min(config.players.length, 8)}`}>
-      {config.players.map((p, i) => {
-        const view = game.view(match.data, i, ctx);
-        const active = i === match.player;
-        const sub = [view.sub, rate(config, match, i)].filter(Boolean).join(" · ");
+    <ol class={`cards n${Math.min(groups.length, 8)}`}>
+      {groups.map((members, team) => {
+        const p = config.players[members[0]];
+        const view = game.view(match.data, team, ctx);
+        const active = teamForPlayer(config, match.player) === team;
+        const sub = [view.sub, ...(config.teams ? [] : members.map((i) => rate(config, match, i)))].filter(Boolean).join(" · ");
         return (
           <li key={p.id} class={`card ${active ? "active" : ""} ${view.out ? "out" : ""}`} style={{ "--p": p.color }} aria-current={active}>
             <span class="who">
               <Avatar player={p} size="sm" />
-              <span>{p.name}</span>
+              <span>{config.teams ? `Team ${team + 1} · ${members.map((i) => config.players[i].name).join(", ")}` : p.name}</span>
             </span>
             <strong class="score">{view.main}</strong>
             <span class="sub">{sub}</span>
@@ -325,12 +331,13 @@ const Mark = ({ n }: { n: number }) => (
 
 function MarksBoard({ game, config, match }: BoardProps) {
   const ctx = context(config, match);
-  const views = config.players.map((_, i) => game.view(match.data, i, ctx));
+  const groups = Array.from({ length: teamCount(config) }, (_, team) => teamMembers(config, team));
+  const views = groups.map((_, team) => game.view(match.data, team, ctx));
   return (
     <table class="marks">
       <thead>
         <tr>
-          <th scope="col">Player</th>
+          <th scope="col">{config.teams ? "Team" : "Player"}</th>
           {game.targets!.map((t, column) => (
             <th scope="col" key={t} class={views.every((v) => v.marks![column] >= 3) ? "dead" : ""}>
               {t === 25 ? "B" : t}
@@ -340,25 +347,28 @@ function MarksBoard({ game, config, match }: BoardProps) {
         </tr>
       </thead>
       <tbody>
-        {config.players.map((p, i) => (
-          <tr key={p.id} class={i === match.player ? "active" : ""} style={{ "--p": p.color }}>
+        {groups.map((members, team) => {
+          const p = config.players[members[0]];
+          return (
+          <tr key={p.id} class={teamForPlayer(config, match.player) === team ? "active" : ""} style={{ "--p": p.color }}>
             <th scope="row">
               <span class="who">
                 <Avatar player={p} size="sm" />
                 <span>
-                  {p.name}
-                  <small>{rate(config, match, i)}</small>
+                  {config.teams ? `Team ${team + 1} · ${members.map((i) => config.players[i].name).join(", ")}` : p.name}
+                  {!config.teams && <small>{members.map((i) => rate(config, match, i)).filter(Boolean).join(" · ")}</small>}
                 </span>
               </span>
             </th>
-            {views[i].marks!.map((m, column) => (
+            {views[team].marks!.map((m, column) => (
               <td key={column}>
                 <Mark n={m} />
               </td>
             ))}
-            <td class="points">{views[i].main}</td>
+            <td class="points">{views[team].main}</td>
           </tr>
-        ))}
+          );
+        })}
       </tbody>
     </table>
   );
@@ -367,13 +377,13 @@ function MarksBoard({ game, config, match }: BoardProps) {
 function Result({ game, config, match, onUndo, onRematch, onDone }: BoardProps & { onUndo: () => void; onRematch: () => void; onDone: () => void }) {
   const winners = match.winners!;
   const ctx = context(config, match);
-  const solo = config.players.length === 1;
-  const title = solo ? "Finished!" : winners.length > 1 ? "It's a draw" : `${config.players[winners[0]].name} wins!`;
+  const solo = teamCount(config) === 1;
+  const title = solo ? "Finished!" : winners.length > 1 ? "It's a draw" : `${config.teams ? `Team ${winners[0] + 1}` : config.players[winners[0]].name} wins!`;
   return (
     <div class="result" role="dialog" aria-label={title}>
-      <Confetti colors={[...winners.map((i) => config.players[i].color), "#ffd166", "#f4f1de"]} />
+      <Confetti colors={[...winners.flatMap((team) => teamMembers(config, team)).map((i) => config.players[i].color), "#ffd166", "#f4f1de"]} />
       <div class="result-body">
-        <div class="trophy">{winners.map((i) => <Avatar key={i} player={config.players[i]} size="lg" />)}</div>
+        <div class="trophy">{winners.flatMap((team) => teamMembers(config, team)).map((i) => <Avatar key={i} player={config.players[i]} size="lg" />)}</div>
         <h2>{title}</h2>
         <table>
           <thead>
@@ -386,12 +396,12 @@ function Result({ game, config, match, onUndo, onRematch, onDone }: BoardProps &
           </thead>
           <tbody>
             {config.players.map((p, i) => (
-              <tr key={p.id} class={winners.includes(i) ? "won" : ""}>
+              <tr key={p.id} class={winners.includes(teamForPlayer(config, i)) ? "won" : ""}>
                 <th scope="row">
                   {p.name}
-                  <small>{rate(config, match, i)}</small>
+                  <small>{config.teams ? `Team ${teamForPlayer(config, i) + 1} · ` : ""}{rate(config, match, i)}</small>
                 </th>
-                <td>{game.view(match.data, i, ctx).main}</td>
+                <td>{game.view(match.data, teamForPlayer(config, i), ctx).main}</td>
                 <td>{match.tally[i].darts}</td>
                 <td>{match.tally[i].highTurn}</td>
               </tr>

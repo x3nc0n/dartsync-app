@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.x3nc0n.dartsync.core.findGame
+import io.github.x3nc0n.dartsync.core.teamIndex
 import io.github.x3nc0n.dartsync.data.HistoryEntry
 import io.github.x3nc0n.dartsync.data.Profile
 import java.text.SimpleDateFormat
@@ -57,6 +58,12 @@ private fun Ranking.has(p: Profile): Boolean = when (this) {
 
 private fun describe(h: HistoryEntry): String {
     if (h.players.size == 1) return "${h.players[0].name} · ${h.results.firstOrNull().orEmpty()}"
+    if (h.teams != null) {
+        val winners = h.winners.map { team ->
+            "Team ${team + 1} (${h.players.indices.filter { teamIndex(h.teams, h.players.size, it) == team }.joinToString(", ") { h.players[it].name }})"
+        }
+        return if (winners.size != 1) "Draw between ${winners.joinToString(" and ")}" else "${winners[0]} wins"
+    }
     val winners = h.winners.mapNotNull { h.players.getOrNull(it) }
     if (winners.size != 1) return "Draw between ${winners.joinToString(" and ") { it.name }}"
     val winner = winners[0]

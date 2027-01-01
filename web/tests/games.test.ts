@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { checkout } from "../src/core/games/x01";
 import { GAMES, getGame } from "../src/core/games";
 import { ORDER, TOUCH, botThrow, centreOf, segmentAt } from "../src/core/geometry";
-import { context, replay } from "../src/core/match";
+import { context, replay, teamCount, teamForPlayer } from "../src/core/match";
 import { BUTTON, DBL_BULL, MISS, allOf, double, innerSingle, segment, single, triple } from "../src/core/segments";
 import { NEXT, type MatchConfig, type MatchEvent } from "../src/core/types";
 import { config } from "./helpers";
@@ -65,6 +65,24 @@ describe("01", () => {
     expect(checkout(170, 3, "double")?.map((id) => segment(id).name)).toEqual(["T20", "T20", "D-BULL"]);
     expect(checkout(169, 3, "double")).toBeUndefined();
     expect(checkout(40, 1, "double")).toEqual([double(20)]);
+  });
+
+  it("shares game state across manually assigned teammates while rotating the thrower", () => {
+    const teams = { ...config("x01", { start: 301 }, 3), teams: [0, 1, 0] };
+    const state = replay(teams, [T20, NEXT, MISS, NEXT]);
+    expect([state.player, state.round]).toEqual([2, 2]);
+    expect(state.tally.map((t) => t.darts)).toEqual([1, 1, 0]);
+    expect(teamCount(teams)).toBe(2);
+    const shuffled = { ...teams, players: [teams.players[1], teams.players[0], teams.players[2]], teams: [1, 0, 0] };
+    expect(teamForPlayer(shuffled, 0)).toBe(1);
+    expect(getGame("x01").view(state.data, teamForPlayer(teams, 2), context(teams, state)).main).toBe("241");
+    const shared = replay(teams, [T20, NEXT, MISS, NEXT, single(1)]);
+    expect(getGame("x01").view(shared.data, teamForPlayer(teams, 0), context(teams, shared)).main).toBe("240");
+  });
+
+  it("reports the winning team rather than only the last teammate", () => {
+    const teams = { ...config("x01", { start: 40 }, 3), teams: [0, 1, 0] };
+    expect(replay(teams, [double(20)]).winners).toEqual([0]);
   });
 });
 
@@ -141,6 +159,21 @@ describe("party and practice games", () => {
         state = replay(c, events);
       }
       expect(state.winners, game.id).not.toBeNull();
+    }
+  }, 30000);
+
+  it("supports shared team progress in every registered game", () => {
+    let seed = 7;
+    const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+    for (const game of GAMES) {
+      const c = { ...config(game.id, {}, 3), teams: [0, 1, 0] };
+      const events: MatchEvent[] = [];
+      let state = replay(c, events);
+      while (!state.winners && events.length < 5000) {
+        events.push(state.turnOver ? NEXT : botThrow(game.aim(state.data, context(c, state)), 3, random));
+        state = replay(c, events);
+      }
+      expect(state.winners, `${game.id} in team mode`).not.toBeNull();
     }
   }, 30000);
 });

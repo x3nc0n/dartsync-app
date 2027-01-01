@@ -23,6 +23,8 @@ data class MatchConfig(
     val players: List<PlayerInfo>,
     val seed: Long,
     val startedAt: Long,
+    /** Team id for each player; null means individual play. */
+    val teams: List<Int>? = null,
 )
 
 data class Choice(val value: Any, val label: String)

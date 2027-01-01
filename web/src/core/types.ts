@@ -16,6 +16,8 @@ export interface MatchConfig {
   gameId: string;
   options: Options;
   players: PlayerInfo[];
+  /** Team id for each player; absent means individual play. */
+  teams?: number[];
   seed: number;
   startedAt: number;
 }

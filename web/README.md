@@ -8,6 +8,8 @@ The browser version of DartSync. It connects to the board over Web Bluetooth and
 
 The whole app, including sounds and fonts, is about 550 KB. Player data is typically well under 1 MB and lives in the browser's local storage. To share players and stats between boards, pair it with a [venue server](server/README.md) under **Settings → Venue server**.
 
+Team mode is available from a game's setup screen: assign players to teams manually, share each team's game progress, and rotate the thrower among teammates. Team assignments are remembered with that game's last setup.
+
 ## Running it on the ThinkSmart
 
 Use **Chrome** or another Chromium browser with Web Bluetooth, such as Brave. It is not available in Android WebView or Firefox, and it only works on `https://` pages or on `http://localhost`.
